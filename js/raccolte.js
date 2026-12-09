@@ -277,6 +277,7 @@ export async function renderRaccolte() {
         </details>
         <button type="button" class="btn btn-secondary" data-azione="campi">⚙️ Campi</button>
         <button type="button" class="btn btn-ghost" data-azione="elimina-filtrati" title="Elimina tutti i ticket che vedi con il filtro attuale">🗑️ Elimina filtrati</button>
+        <button type="button" class="btn btn-secondary" data-azione="excel" title="Scarica tutti i ticket con tutti i dati in un file Excel">📊 Excel</button>
         <button type="button" class="btn btn-secondary" data-azione="anytype">⬇️ Anytype</button>
         <button type="button" class="btn btn-primary" data-azione="nuovo">＋ Nuovo</button>
       </div>
@@ -470,6 +471,12 @@ function collegaEventi(cont, r) {
     renderRaccolte();
   });
   cont.querySelector('[data-azione="anytype"]')?.addEventListener('click', () => apriImportAnytype());
+  cont.querySelector('[data-azione="excel"]')?.addEventListener('click', async e => {
+    const btn = e.currentTarget; btn.disabled = true;
+    try { const n = await (await import('./exportexcel.js')).esportaExcel(); (await import('./ui.js')).mostraToast(`📊 Esportati ${n} ticket in Excel`, 'success'); }
+    catch (err) { (await import('./ui.js')).mostraToast('❌ Esportazione non riuscita: ' + err.message, 'error'); }
+    btn.disabled = false;
+  });
   cont.querySelector('[data-azione="nuova-raccolta"]')?.addEventListener('click', () => apriNuovaRaccolta());
   cont.querySelector('[data-azione="altri"]')?.addEventListener('click', () => { _limite += 150; renderRaccolte(); });
 

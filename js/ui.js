@@ -1875,6 +1875,15 @@ async function renderImpostazioni() {
         </div>
 
         <div class="settings-item">
+          <div class="settings-item-icon">📊</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Esporta i ticket in Excel</div>
+            <div class="settings-item-desc">Tutti i ticket (Live e Storico) con tutti i campi, un foglio per raccolta</div>
+          </div>
+          <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-excel">📊 Esporta</button></div>
+        </div>
+
+        <div class="settings-item">
           <div class="settings-item-icon">🔐</div>
           <div class="settings-item-info">
             <div class="settings-item-label">Chiavi API cifrate</div>
@@ -2306,6 +2315,10 @@ function setupImpostazioniListeners() {
   });
   document.getElementById('btn-sync-esci')?.addEventListener('click', async () => { if (confirm('Scollegare questo dispositivo da Firebase? I dati locali restano.')) (await import('./sync.js')).esci(); });
   import('./sync.js').then(m => m.aggiornaRiquadroSync());
+  document.getElementById('btn-excel')?.addEventListener('click', async () => {
+    try { const n = await (await import('./exportexcel.js')).esportaExcel(); mostraToast(`📊 Esportati ${n} ticket in Excel`, 'success'); }
+    catch (err) { mostraToast('❌ Esportazione non riuscita: ' + err.message, 'error'); }
+  });
   document.getElementById('btn-chiavi-esporta')?.addEventListener('click', async () => (await import('./cifratura.js')).esportaChiaviCifrate());
   document.getElementById('btn-chiavi-importa')?.addEventListener('click', async () => (await import('./cifratura.js')).importaChiaviCifrate());
   document.getElementById('btn-trk')?.addEventListener('click', async () => (await import('./raccolte.js')).apriLinkTracking());

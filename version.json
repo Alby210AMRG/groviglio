@@ -1,5 +1,5 @@
 {
   "version": "0.028",
   "date": "2026-12-08",
-  "changelog": "Nuovo Calendario: mese + prossimi 30 giorni con scadenze di ticket, note e progetti, compleanni (import CSV, ricorrenza annuale) ed eventi liberi."
+  "changelog": "Nuovo Calendario (scadenze, compleanni con import CSV, eventi con ricorrenza), eventi di oggi e prossimi nella Dashboard, esportazione di tutti i ticket in Excel."
 }

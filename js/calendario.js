@@ -23,10 +23,10 @@ let _mese = new Date(); _mese.setDate(1);
 let _elementi = [];
 
 /* ─── Raccolta delle voci in un intervallo [da, a] (stringhe AAAA-MM-GG) ─── */
-function voci(da, a) {
+export function voci(da, a, elementi = _elementi) {
   const oggi = iso(new Date()), out = [];
   const dentro = d => d >= da && d <= a;
-  for (const e of _elementi) {
+  for (const e of elementi) {
     const base = String(e.scadenza || '').split('T')[0];
     if (!base || !/^\d{4}-\d{2}-\d{2}$/.test(base)) continue;
     if (e.tipo === 'evento') {
@@ -105,7 +105,7 @@ export async function renderCalendario() {
   box.querySelectorAll('.cal-cella').forEach(c => c.addEventListener('click', e => { if (e.target.closest('.cal-chip')) return; modaleEvento(null, c.dataset.giorno); }));
 }
 
-async function apriVoce(id, k) {
+export async function apriVoce(id, k) {
   if (k === 'compleanno' || k === 'evento') return modaleEvento(await getElemento(id));
   if (k === 'ticket') return (await import('./raccolte.js')).apriTicket(id);
   return (await import('./ui.js')).apriDettaglio(id);

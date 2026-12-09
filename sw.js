@@ -23,6 +23,7 @@ const STATIC_ASSETS = [
   '/groviglio/js/cifratura.js',
   '/groviglio/js/sync.js',
   '/groviglio/js/calendario.js',
+  '/groviglio/js/exportexcel.js',
   '/groviglio/js/immagini.js',
   '/groviglio/js/statistiche.js',
   '/groviglio/fonts/inter-latin-wght-normal.woff2',

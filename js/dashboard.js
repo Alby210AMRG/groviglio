@@ -46,6 +46,8 @@ const BUCKET = {
   settimana: { label: 'Prossimi 7 gg',  icona: '🗓️', classe: 'dash-giallo'  },
   dopo:      { label: 'Più avanti',     icona: '⏳', classe: 'dash-blu'     },
   senza:     { label: 'Task senza data', icona: '❔', classe: 'dash-grigio'  },
+  evOggi:    { label: 'Eventi oggi',    icona: '🎂', classe: 'dash-arancio' },
+  evProssimi:{ label: 'Eventi prossimi (30 gg)', icona: '📅', classe: 'dash-blu' },
 };
 
 const TIPI = [
@@ -64,12 +66,20 @@ export async function renderDashboard() {
   if (!container) return;
 
   const oggi = chiaveData(new Date());
-  const tutti = (await getElementiTutti()).filter(el => !chiuso(el));
+  const elementiTutti = await getElementiTutti();
+  const tutti = elementiTutti.filter(el => !chiuso(el) && el.tipo !== 'evento');
 
   // Prima applico il filtro per tipo, così i contatori restano coerenti con la lista
   const base = tutti.filter(el => !_tipo || (_tipo === 'ticket' ? !!el.raccoltaId : _tipo === 'task' ? (el.tipo === 'task' && !el.raccoltaId) : el.tipo === _tipo));
 
-  const gruppi = { scaduti: [], oggi: [], settimana: [], dopo: [], senza: [] };
+  const gruppi = { scaduti: [], oggi: [], settimana: [], dopo: [], senza: [], evOggi: [], evProssimi: [] };
+  // Eventi e compleanni del calendario (con le ricorrenze già calcolate), indipendenti dal filtro per tipo
+  const { voci } = await import('./calendario.js');
+  const fra30 = chiaveData(new Date(Date.now() + 30 * 864e5));
+  for (const v of voci(oggi, fra30, elementiTutti).filter(v => v.k === 'compleanno' || v.k === 'evento')) {
+    const it = { id: v.id, k: v.k, titolo: v.titolo, scadenza: v.data, _diff: giorniTra(oggi, v.data), evento: true };
+    (v.data === oggi ? gruppi.evOggi : gruppi.evProssimi).push(it);
+  }
   for (const el of base) {
     if (el.scadenza) {
       const diff = giorniTra(oggi, String(el.scadenza).split('T')[0]);
@@ -88,7 +98,7 @@ export async function renderDashboard() {
   const schede = Object.entries(BUCKET).map(([k, b]) => {
     const n = gruppi[k].length;
     // Alone pulsante solo se il blocco richiede attenzione (valore > 0), come da tema Bee
-    const glow = n > 0 && (k === 'scaduti' || k === 'oggi') ? ' attenzione' : '';
+    const glow = n > 0 && (k === 'scaduti' || k === 'oggi' || k === 'evOggi') ? ' attenzione' : '';
     return `
       <button class="dash-card ${b.classe}${_bucket === k ? ' attiva' : ''}${glow}" data-bucket="${k}" type="button">
         <span class="dash-label">${b.icona} ${b.label}</span>
@@ -107,11 +117,11 @@ export async function renderDashboard() {
       : '';
     const dataTxt = el.scadenza ? new Date(el.scadenza).toLocaleDateString('it-IT') : '';
     return `
-      <button class="dash-riga" data-id="${esc(el.id)}" type="button">
-        <span class="dash-riga-icona">${getIcona(el)}</span>
+      <button class="dash-riga" data-id="${esc(el.id)}"${el.evento ? ` data-k="${el.k}"` : ''} type="button">
+        <span class="dash-riga-icona">${el.evento ? (el.k === 'compleanno' ? '🎂' : '📅') : getIcona(el)}</span>
         <span class="dash-riga-testo">
           <span class="dash-riga-titolo">${esc(el.titolo)}</span>
-          <span class="dash-riga-meta">${el.raccoltaId ? 'ticket' : esc(el.tipo)}${el.stato ? ' · ' + esc(String(el.stato).replace('_', ' ')) : ''}${dataTxt && mostraData ? ' · ' + dataTxt : ''}</span>
+          <span class="dash-riga-meta">${el.evento ? (el.k === 'compleanno' ? 'compleanno' : 'evento') : el.raccoltaId ? 'ticket' : esc(el.tipo)}${el.stato ? ' · ' + esc(String(el.stato).replace('_', ' ')) : ''}${dataTxt && mostraData ? ' · ' + dataTxt : ''}</span>
         </span>
         ${quando}
       </button>`;
@@ -123,11 +133,13 @@ export async function renderDashboard() {
     settimana: 'Niente nei prossimi 7 giorni.',
     dopo:      'Nessuna scadenza più avanti.',
     senza:     'Tutti i task hanno una data.',
+    evOggi:    'Nessun evento o compleanno oggi.',
+    evProssimi:'Nessun evento nei prossimi 30 giorni.',
   }[_bucket];
 
   container.innerHTML = `
     <div class="dash-wrap">
-      <div class="dash-intro">Scadenze di ticket, progetti e task. Tocca un blocco per vedere l'elenco.</div>
+      <div class="dash-intro">Scadenze di ticket, progetti e task, più eventi e compleanni. Tocca un blocco per vedere l'elenco.</div>
       <div class="dash-grid">${schede}</div>
       <div class="dash-chips">${chips}</div>
       <div class="dash-lista">
@@ -144,7 +156,7 @@ export async function renderDashboard() {
   container.querySelectorAll('[data-tipo]').forEach(b =>
     b.addEventListener('click', () => { _tipo = b.dataset.tipo; renderDashboard(); }));
   container.querySelectorAll('[data-id]').forEach(b =>
-    b.addEventListener('click', () => _callbacks.onApri?.(b.dataset.id)));
+    b.addEventListener('click', async () => b.dataset.k ? (await import('./calendario.js')).apriVoce(b.dataset.id, b.dataset.k) : _callbacks.onApri?.(b.dataset.id)));
 }
 
 /* Riquadro "Dati": peso del Live, dello Storico e (in futuro) di Firebase */
