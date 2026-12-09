@@ -1,0 +1,1074 @@
+/* ============================================================
+   Groviglio – raccolte.js
+   Raccolte: elenchi di ticket con campi personalizzati, tabelle
+   con colonne a scelta, modifica diretta nelle celle e diario datato.
+   I ticket sono elementi (tipo 'task') con raccoltaId, campi{} e diario[].
+   Le definizioni delle raccolte stanno nelle impostazioni ('raccolte').
+   ============================================================ */
+
+import {
+  getElementiTutti, openDB, getElemento, creaElemento, aggiornaElemento, eliminaElemento,
+  getImpostazione, setImpostazione,
+} from './db.js';
+import { log } from './logger.js';
+import { apriImportAnytype, unificaPriorita, campoTecnico } from './anytype.js';
+import { chiediAssistente } from './ai.js';
+import { comprimiImmagine, risparmio } from './immagini.js';
+
+/* ─── Tipi di campo ───────────────────────────────────────── */
+export const TIPI_CAMPO = {
+  testo:     { label: 'Testo breve' },
+  lungo:     { label: 'Testo lungo' },
+  data:      { label: 'Data' },
+  selezione: { label: 'Selezione (una voce colorata)' },
+  etichette: { label: 'Etichette (più voci)' },
+  casella:   { label: 'Casella sì/no' },
+  link:      { label: 'Link' },
+};
+
+const PALETTE = 8; // classi .opz-c0 … .opz-c7 nel CSS
+
+/* ─── Stato ───────────────────────────────────────────────── */
+let _defs = [];                 // definizioni delle raccolte
+let _correnteId = null;
+let _tab = 'aperti';            // aperti | completati | tutti
+let _query = '';
+let _sort = { col: '__creato', dir: 'desc' };
+try { const sv = JSON.parse(localStorage.getItem('groviglio-sort') || 'null'); if (sv?.col) _sort = sv; } catch (_) { /* uso il valore predefinito */ }
+let _limite = 150;
+let _vista = (() => { try { return localStorage.getItem('groviglio_rac_vista') || 'tabella'; } catch { return 'tabella'; } })();   // tabella | kanban
+
+let _callbacks = {};
+let _cache = [];                // ticket della raccolta corrente
+
+export function initRaccolte(callbacks) { _callbacks = callbacks || {}; }
+
+/* ─── Utilità ─────────────────────────────────────────────── */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => crypto.randomUUID();
+const oggiISO = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const dataIt = s => { if (!s) return ''; const [y, m, d] = String(s).split('T')[0].split('-'); return d ? `${d}/${m}/${y}` : s; };
+
+/* ─── Definizioni: lettura, salvataggio, modello iniziale ─── */
+function modelloTicket() {
+  const opz = (...v) => v.map((label, i) => ({ id: uid(), label, colore: i % PALETTE }));
+  return {
+    id: uid(), nome: 'Ticket', icona: '🎫',
+    campi: [
+      { id: 'tipo',     nome: 'Tipo',      tipo: 'selezione', opzioni: opz('Reso', 'RMA', 'Spedizione', 'Reclamo') },
+      { id: 'priorita', nome: 'Priorità',  tipo: 'selezione', opzioni: [
+        { id: uid(), label: 'Bassa', colore: 4 }, { id: uid(), label: 'Media', colore: 3 }, { id: uid(), label: 'Alta', colore: 1 }] },
+      campoStato(),
+      { id: 'sito',     nome: 'Sito',      tipo: 'selezione', opzioni: [] },
+      { id: 'ingaggio', nome: 'Ingaggio',  tipo: 'etichette', opzioni: [] },
+      { id: 'persona',  nome: 'Persona',   tipo: 'etichette', opzioni: [] },
+      { id: 'assegnato', nome: 'Assegnato a', tipo: 'selezione', opzioni: [] },
+      { id: 'vettore',  nome: 'Vettore',   tipo: 'selezione', opzioni: [] },
+      { id: 'tracking', nome: 'Tracking',  tipo: 'testo' },
+      { id: 'entro',    nome: 'Entro il',  tipo: 'data', scadenza: true },
+      { id: 'descr',    nome: 'Descrizione', tipo: 'lungo' },
+    ],
+    colonne: ['tipo', 'priorita', 'stato', 'assegnato', 'persona', 'entro'],
+    v: 3,
+  };
+}
+
+/** Campo "Stato" (Aperto, In lavorazione, StandBy…): serve a filtrare e ordinare; la chiusura resta la spunta "Completato" */
+function campoStato() {
+  return { id: uid(), nome: 'Stato', tipo: 'selezione', opzioni: [
+    { id: uid(), label: 'Aperto', colore: 5 }, { id: uid(), label: 'In lavorazione', colore: 2 },
+    { id: uid(), label: 'StandBy', colore: 6 }, { id: uid(), label: 'In attesa cliente', colore: 3 }] };
+}
+
+/** Migrazioni delle raccolte già salvate */
+function migra(defs) {
+  let cambiato = false;
+  for (const r of defs) {
+    if (!r.v || r.v < 2) {
+      r.v = 2; cambiato = true;
+      const ip = r.campi.findIndex(c => c.nome.toLowerCase().startsWith('priorit'));
+      if (ip >= 0 && !r.campi.some(c => c.nome.toLowerCase() === 'stato')) {      // raccolta "da ticket": aggiungo lo Stato
+        const s = campoStato(); r.campi.splice(ip + 1, 0, s);
+        const ic = (r.colonne || []).indexOf(r.campi[ip].id);
+        r.colonne = ic >= 0 ? [...r.colonne.slice(0, ic + 1), s.id, ...r.colonne.slice(ic + 1)] : [...(r.colonne || []), s.id];
+      }
+    }
+    // v3: campo "Assegnato a" (a chi è affidato il ticket)
+    if (r.v < 3) {
+      r.v = 3; cambiato = true;
+      if (!r.campi.some(c => /assegnat/i.test(c.nome)) && r.campi.some(c => c.nome.toLowerCase() === 'stato')) {
+        const a = { id: 'assegnato', nome: 'Assegnato a', tipo: 'selezione', opzioni: [] };
+        const ip = r.campi.findIndex(c => c.nome.toLowerCase() === 'stato');
+        r.campi.splice(ip + 1, 0, a);
+        const ic = (r.colonne || []).indexOf(r.campi[ip].id);
+        r.colonne = ic >= 0 ? [...r.colonne.slice(0, ic + 1), a.id, ...r.colonne.slice(ic + 1)] : [...(r.colonne || []), a.id];
+      }
+    }
+  }
+  return cambiato;
+}
+
+async function caricaDefs() {
+  const raw = await getImpostazione('raccolte', null);
+  _defs = Array.isArray(raw) ? raw : [];
+  if (!_defs.length) { _defs = [modelloTicket()]; await salvaDefs(); }
+  else if (migra(_defs)) await salvaDefs();
+  // Tolgo i campi tecnici importati da Anytype (ID esadecimali, Source object, Import type)
+  let pulito = false;
+  for (const r of _defs) {
+    const via = r.campi.filter(c => campoTecnico(c.nome)).map(c => c.id);
+    if (!via.length) continue;
+    r.campi = r.campi.filter(c => !via.includes(c.id)); r.colonne = (r.colonne || []).filter(id => !via.includes(id)); pulito = true;
+  }
+  if (pulito) await salvaDefs();
+  _trk = { ...TRACKING_BASE, ...((await getImpostazione('trackingLink', null)) || {}) };
+  if (!_defs.some(d => d.id === _correnteId)) _correnteId = _defs[0].id;
+}
+/* ─── Link di tracking per vettore ─────────────────────────────
+   Impostazione 'trackingLink': { "ups": "https://…{tracking}" }. La chiave è il nome del vettore in minuscolo. */
+const TRACKING_BASE = {
+  ups: 'https://www.ups.com/track?loc=it_IT&tracknum={tracking}',
+  dhl: 'https://www.dhl.com/it-it/home/tracking.html?tracking-id={tracking}',
+  gls: 'https://www.gls-italy.com/?option=com_gls&view=track_e_trace&mode=search&numero_spedizione={tracking}',
+  brt: 'https://vas.brt.it/vas/sped_det_show.hsm?referer=sped_numspe_par.htm&Nspediz={tracking}',
+  bartolini: 'https://vas.brt.it/vas/sped_det_show.hsm?referer=sped_numspe_par.htm&Nspediz={tracking}',
+  sda: 'https://www.sda.it/wps/portal/Servizi_online/ricerca_spedizioni?locale=it&tracing.letteraVettura={tracking}',
+  fedex: 'https://www.fedex.com/fedextrack/?trknbr={tracking}',
+  tnt: 'https://www.tnt.com/express/it_it/site/tracking.html?searchType=con&cons={tracking}',
+  poste: 'https://www.poste.it/cerca/index.html#/risultati-spedizioni/{tracking}',
+  'poste italiane': 'https://www.poste.it/cerca/index.html#/risultati-spedizioni/{tracking}',
+  'amazon': 'https://track.amazon.it/tracking/{tracking}',
+};
+let _trk = { ...TRACKING_BASE };
+/** URL di tracking del ticket (o null): vettore + numero scritto nel campo Tracking */
+function urlTracking(r, el) {
+  const cv = r.campi.find(c => c.tipo === 'selezione' && /^vettore$/i.test(c.nome.trim()));
+  const ct = r.campi.find(c => /^tracking$/i.test(c.nome.trim()));
+  if (!cv || !ct) return null;
+  const num = String(el.campi?.[ct.id] ?? '').trim();
+  const nome = (cv.opzioni.find(o => o.id === el.campi?.[cv.id])?.label || '').trim().toLowerCase();
+  if (!num || !nome) return null;
+  const modello = _trk[nome] || Object.entries(_trk).find(([k]) => nome.includes(k))?.[1];
+  return modello ? modello.replace('{tracking}', encodeURIComponent(num)) : null;
+}
+
+async function salvaDefs() { await setImpostazione('raccolte', _defs); }
+const raccolta = () => _defs.find(d => d.id === _correnteId);
+const campo = (r, id) => r.campi.find(c => c.id === id);
+
+/* ─── Valori dei campi ────────────────────────────────────── */
+function testoValore(c, v) {
+  if (v == null || v === '') return '';
+  if (c.tipo === 'selezione') return (c.opzioni.find(o => o.id === v)?.label) || '';
+  if (c.tipo === 'etichette') return (v || []).map(id => c.opzioni.find(o => o.id === id)?.label).filter(Boolean).join(' ');
+  if (c.tipo === 'data') return dataIt(v);
+  if (c.tipo === 'casella') return v ? 'sì' : '';
+  return String(v);
+}
+
+function chip(o) { return `<span class="opz opz-c${o.colore % PALETTE}">${esc(o.label)}</span>`; }
+
+function htmlCella(c, el) {
+  const v = el.campi?.[c.id];
+  if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '<span class="rac-vuoto">—</span>';
+  switch (c.tipo) {
+    case 'selezione': { const o = c.opzioni.find(x => x.id === v); return o ? chip(o) : '<span class="rac-vuoto">—</span>'; }
+    case 'etichette': return v.map(id => c.opzioni.find(x => x.id === id)).filter(Boolean).map(chip).join('');
+    case 'data': {
+      const tardi = !el.completato && String(v) < oggiISO();
+      return `<span class="rac-data${tardi ? ' tardi' : ''}">${dataIt(v)}</span>`;
+    }
+    case 'casella': return v ? '✔' : '';
+    case 'link': return `<a href="${esc(v)}" target="_blank" rel="noopener" class="rac-link">${esc(String(v).replace(/^https?:\/\//, ''))}</a>`;
+    default: {
+      const r = raccolta(), u = r && /^tracking$/i.test(c.nome.trim()) ? urlTracking(r, el) : null;
+      return u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="rac-link" title="Apri il tracking">🔎 ${esc(v)}</a>` : `<span class="rac-testo">${esc(v)}</span>`;
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   VISTA PRINCIPALE
+═══════════════════════════════════════════════════════════ */
+let _priorUnificata = false;
+export async function renderRaccolte() {
+  const cont = document.getElementById('raccolte-container');
+  if (!cont) return;
+  await caricaDefs();
+  if (!_priorUnificata) { _priorUnificata = true; await unificaPriorita(); await caricaDefs(); }   // una sola lista di priorità
+  const r = raccolta();
+
+  _cache = (await getElementiTutti()).filter(e => e.raccoltaId === r.id);
+  const aperti = _cache.filter(e => !e.completato).length;
+  const chiusi = _cache.length - aperti;
+
+  // Filtro per scheda e ricerca
+  const q = _query.trim().toLowerCase();
+  let righe = _cache.filter(e => _tab === 'tutti' || (_tab === 'aperti' ? !e.completato : e.completato));
+  if (q) {
+    righe = righe.filter(e =>
+      e.titolo.toLowerCase().includes(q) ||
+      r.campi.some(c => testoValore(c, e.campi?.[c.id]).toLowerCase().includes(q)) ||
+      (e.diario || []).some(d => (d.testo || '').toLowerCase().includes(q)));
+  }
+  righe.sort(confronta(r));
+
+  const colonne = (r.colonne || []).map(id => campo(r, id)).filter(Boolean);
+  const visibili = righe.slice(0, _limite);
+
+  const freccia = col => _sort.col === col ? (_sort.dir === 'asc' ? ' ▲' : ' ▼') : '';
+  // Larghezze delle colonne (si trascinano dal bordo dell'intestazione e restano salvate)
+  const LARG = { __ok: 44, __titolo: 280, __creato: 110, __modif: 120, selezione: 140, etichette: 170, data: 120, lungo: 240, testo: 160, casella: 90, link: 180 };
+  const larg = (id, tipo) => Math.max(50, (r.larghezze && r.larghezze[id]) || LARG[id] || LARG[tipo] || 150);
+  const cols = [['__ok', 44], ['__titolo', larg('__titolo')], ...colonne.map(c => [c.id, larg(c.id, c.tipo)]), ['__creato', larg('__creato')], ['__modif', larg('__modif')]];
+  const totale = cols.reduce((a, [, w]) => a + w, 0);
+  const maniglia = id => `<span class="rac-resize" data-resize="${esc(id)}" title="Trascina per ridimensionare (doppio clic: larghezza standard)"></span>`;
+  const thead = `
+    <tr>
+      <th class="rac-th-ok"></th>
+      <th class="rac-th-titolo" data-sort="__titolo">Titolo${freccia('__titolo')}${maniglia('__titolo')}</th>
+      ${colonne.map(c => `<th data-sort="${esc(c.id)}">${esc(c.nome)}${freccia(c.id)}${maniglia(c.id)}</th>`).join('')}
+      <th data-sort="__creato">Creato${freccia('__creato')}${maniglia('__creato')}</th>
+      <th data-sort="__modif">Ultima modifica${freccia('__modif')}${maniglia('__modif')}</th>
+    </tr>`;
+
+  const tbody = visibili.map(e => `
+    <tr data-id="${esc(e.id)}" class="${e.completato ? 'chiuso' : ''}">
+      <td class="rac-td-ok"><input type="checkbox" class="rac-ok" ${e.completato ? 'checked' : ''} aria-label="Completato"></td>
+      <td class="rac-td-titolo"><button type="button" class="rac-apri">${esc(e.titolo)}</button></td>
+      ${colonne.map(c => `<td class="rac-cella" data-campo="${esc(c.id)}">${htmlCella(c, e)}</td>`).join('')}
+      <td class="rac-creato">${dataIt(e.createdAt)}</td>
+      <td class="rac-creato">${dataIt(e.updatedAt)}</td>
+    </tr>`).join('');
+
+  const tabs = [['aperti', `Aperti (${aperti})`], ['completati', `Completati (${chiusi})`], ['tutti', `Tutti (${_cache.length})`]]
+    .map(([k, l]) => `<button type="button" class="rac-tab${_tab === k ? ' attiva' : ''}" data-tab="${k}">${l}</button>`).join('');
+
+  const selezioneRaccolta = _defs.map(d =>
+    `<button type="button" class="rac-raccolta${d.id === r.id ? ' attiva' : ''}" data-raccolta="${esc(d.id)}">${esc(d.icona || '📋')} ${esc(d.nome)}</button>`).join('');
+
+  const vecchio = cont.querySelector('.rac-tabella-wrap');
+  const scrollX = vecchio ? vecchio.scrollLeft : 0, scrollY = vecchio ? vecchio.scrollTop : 0;
+
+  cont.innerHTML = `
+    <div class="rac-wrap">
+      <div class="rac-raccolte">${selezioneRaccolta}
+        <button type="button" class="rac-raccolta rac-nuova-raccolta" data-azione="nuova-raccolta">＋ Raccolta</button></div>
+      <div class="rac-barra">
+        <div class="rac-tabs">${tabs}</div>
+        <div class="rac-vista" role="group" aria-label="Tipo di vista">
+          <button type="button" data-vista="tabella" class="${_vista === 'tabella' ? 'attiva' : ''}">▤ Tabella</button>
+          <button type="button" data-vista="kanban" class="${_vista === 'kanban' ? 'attiva' : ''}">▥ Kanban</button>
+        </div>
+        ${_vista === 'kanban' ? kbSelettore(r) : ''}
+        <input type="search" id="rac-cerca" class="form-input rac-cerca" placeholder="Cerca nei ticket…" value="${esc(_query)}">
+        <details class="rac-colonne">
+          <summary class="btn btn-secondary">☰ Colonne</summary>
+          <div class="rac-colonne-menu">
+            <div class="rac-m-info">Spunta le colonne da mostrare e ordinale con le frecce. Si salva da solo.</div>
+            ${(r.colonne || []).map(id => campo(r, id)).filter(Boolean).map((c, i, tutte) => `
+              <div class="rac-col-riga"><label><input type="checkbox" data-colonna="${esc(c.id)}" checked> ${esc(c.nome)}</label>
+                <span class="rac-col-frecce">
+                  <button type="button" class="btn btn-ghost" data-su="${esc(c.id)}" ${i === 0 ? 'disabled' : ''} aria-label="Sposta a sinistra">▲</button>
+                  <button type="button" class="btn btn-ghost" data-giu="${esc(c.id)}" ${i === tutte.length - 1 ? 'disabled' : ''} aria-label="Sposta a destra">▼</button>
+                </span></div>`).join('')}
+            ${r.campi.filter(c => !(r.colonne || []).includes(c.id)).map(c => `<div class="rac-col-riga"><label><input type="checkbox" data-colonna="${esc(c.id)}"> ${esc(c.nome)}</label></div>`).join('')}
+          </div>
+        </details>
+        <button type="button" class="btn btn-secondary" data-azione="campi">⚙️ Campi</button>
+        <button type="button" class="btn btn-ghost" data-azione="elimina-filtrati" title="Elimina tutti i ticket che vedi con il filtro attuale">🗑️ Elimina filtrati</button>
+        <button type="button" class="btn btn-secondary" data-azione="anytype">⬇️ Anytype</button>
+        <button type="button" class="btn btn-primary" data-azione="nuovo">＋ Nuovo</button>
+      </div>
+      ${_vista === 'kanban' ? kbHTML(r, righe) : `
+      <div class="rac-scroll-top" id="rac-scroll-top"><div style="width:${totale}px"></div></div>
+      <div class="rac-tabella-wrap">
+        <table class="rac-tabella" style="width:${totale}px"><colgroup>${cols.map(([id, w]) => `<col data-col="${esc(id)}" style="width:${w}px">`).join('')}</colgroup><thead>${thead}</thead><tbody>${tbody}</tbody></table>
+        ${righe.length ? '' : `<div class="rac-vuoto-grande">${_cache.length ? 'Nessun ticket con questi filtri.' : 'Ancora nessun ticket. Premi “＋ Nuovo” per crearne uno.'}</div>`}
+      </div>
+      <div class="rac-piede">
+        ${righe.length} ticket${righe.length > visibili.length ? ` · ne mostro ${visibili.length}` : ''}
+        ${righe.length > visibili.length ? '<button type="button" class="btn btn-secondary" data-azione="altri">Mostra altri 150</button>' : ''}
+      </div>
+      `}
+    </div>`;
+
+  collegaEventi(cont, r);
+  if (_vista === 'kanban') collegaKanban(cont, r);
+  cont.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click', () => {
+    _vista = b.dataset.vista; try { localStorage.setItem('groviglio_rac_vista', _vista); } catch {}
+    renderRaccolte();
+  }));
+
+  // Scorrimento orizzontale: barra in alto e in basso sempre sincronizzate
+  const wrap = cont.querySelector('.rac-tabella-wrap'), alto = cont.querySelector('#rac-scroll-top');
+  if (wrap && alto) {
+    wrap.scrollLeft = scrollX; wrap.scrollTop = scrollY; alto.scrollLeft = scrollX;
+    alto.style.display = totale > wrap.clientWidth ? '' : 'none';
+    let blocco = false;
+    alto.addEventListener('scroll', () => { if (blocco) { blocco = false; return; } blocco = true; wrap.scrollLeft = alto.scrollLeft; });
+    wrap.addEventListener('scroll', () => { if (blocco) { blocco = false; return; } blocco = true; alto.scrollLeft = wrap.scrollLeft; });
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   VISTA KANBAN
+   Una colonna per ogni valore di un campo a scelta singola (di
+   solito "Stato"). Trascinando una scheda si cambia quel campo.
+═══════════════════════════════════════════════════════════ */
+const kbCampi = r => r.campi.filter(c => c.tipo === 'selezione');
+function kbCampoCorrente(r) {
+  let id = null; try { id = localStorage.getItem('groviglio_kb_' + r.id); } catch {}
+  return kbCampi(r).find(c => c.id === id) || kbCampi(r).find(c => /stato/i.test(c.nome)) || kbCampi(r)[0] || null;
+}
+function kbSelettore(r) {
+  const cs = kbCampi(r), cur = kbCampoCorrente(r);
+  if (cs.length < 2) return '';
+  return `<label class="rac-kb-campo">Colonne per
+    <select class="form-input" id="rac-kb-campo">${cs.map(c => `<option value="${esc(c.id)}"${cur && c.id === cur.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>`;
+}
+function kbHTML(r, righe) {
+  const kc = kbCampoCorrente(r);
+  if (!kc) return '<div class="rac-vuoto-grande">Per usare il Kanban serve almeno un campo a scelta singola (es. “Stato”). Aggiungilo da ⚙️ Campi.</div>';
+  const altri = (r.colonne || []).map(id => campo(r, id)).filter(c => c && c.id !== kc.id).slice(0, 3);
+  const scheda = e => `
+    <div class="rac-kb-card" draggable="true" data-id="${esc(e.id)}">
+      <div class="rac-kb-titolo">${esc(e.titolo)}</div>
+      <div class="rac-kb-campi">${altri.map(c => htmlCella(c, e)).filter(h => !h.includes('rac-vuoto')).join('')}</div>
+    </div>`;
+  const gruppi = [...kc.opzioni.map(o => ({ id: o.id, testa: chip(o), righe: righe.filter(e => e.campi?.[kc.id] === o.id) })),
+    { id: '', testa: '<span class="rac-vuoto">Senza ' + esc(kc.nome.toLowerCase()) + '</span>', righe: righe.filter(e => !kc.opzioni.some(o => o.id === e.campi?.[kc.id])) }];
+  return `<div class="rac-kanban" data-campo="${esc(kc.id)}">${gruppi.map(g => `
+    <div class="rac-kb-col" data-valore="${esc(g.id)}">
+      <div class="rac-kb-testa">${g.testa}<span class="rac-kb-conta">${g.righe.length}</span></div>
+      <div class="rac-kb-lista">${g.righe.map(scheda).join('') || '<div class="rac-kb-vuoto">Trascina qui un ticket</div>'}</div>
+    </div>`).join('')}</div>
+    <div class="rac-piede">${righe.length} ticket · trascina le schede tra le colonne per cambiare ${esc(kc.nome.toLowerCase())}</div>`;
+}
+function collegaKanban(cont, r) {
+  cont.querySelector('#rac-kb-campo')?.addEventListener('change', e => {
+    try { localStorage.setItem('groviglio_kb_' + r.id, e.target.value); } catch {}
+    renderRaccolte();
+  });
+  const kc = kbCampoCorrente(r); if (!kc) return;
+  let trascinato = null;
+  cont.querySelectorAll('.rac-kb-card').forEach(card => {
+    card.addEventListener('click', () => apriTicket(card.dataset.id));
+    card.addEventListener('dragstart', ev => { trascinato = card.dataset.id; card.classList.add('trascinata'); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', trascinato); });
+    card.addEventListener('dragend', () => { card.classList.remove('trascinata'); cont.querySelectorAll('.rac-kb-col').forEach(c => c.classList.remove('sopra')); });
+  });
+  cont.querySelectorAll('.rac-kb-col').forEach(col => {
+    col.addEventListener('dragover', ev => { ev.preventDefault(); col.classList.add('sopra'); });
+    col.addEventListener('dragleave', ev => { if (!col.contains(ev.relatedTarget)) col.classList.remove('sopra'); });
+    col.addEventListener('drop', async ev => {
+      ev.preventDefault(); col.classList.remove('sopra');
+      const id = trascinato || ev.dataTransfer.getData('text/plain'); if (!id) return;
+      await impostaCampo(id, kc, col.dataset.valore || '');
+      await renderRaccolte();
+    });
+  });
+}
+
+/* Crea un ticket in una raccolta precisa (usato dal pulsante "Nuovo elemento") */
+export async function creaTicketInRaccolta(raccoltaId) {
+  await caricaDefs();
+  if (_defs.some(d => d.id === raccoltaId)) _correnteId = raccoltaId;
+  await nuovoTicket();
+}
+
+function confronta(r) {
+  const dir = _sort.dir === 'asc' ? 1 : -1;
+  const valore = e => {
+    if (_sort.col === '__titolo') return e.titolo.toLowerCase();
+    if (_sort.col === '__creato') return e.createdAt || '';
+    if (_sort.col === '__modif') return e.updatedAt || '';
+    const c = campo(r, _sort.col);
+    return c ? testoValore(c, e.campi?.[c.id]).toLowerCase() : '';
+  };
+  return (a, b) => {
+    const va = valore(a), vb = valore(b);
+    // Le celle vuote vanno sempre in fondo
+    if (!va && vb) return 1;
+    if (va && !vb) return -1;
+    // Per le date uso la stringa ISO (ordina bene), per il resto il confronto italiano
+    const c = campo(r, _sort.col);
+    if (c?.tipo === 'data') return dir * String(a.campi?.[c.id] || '').localeCompare(String(b.campi?.[c.id] || ''));
+    return dir * va.localeCompare(vb, 'it', { numeric: true });
+  };
+}
+
+function collegaEventi(cont, r) {
+  cont.querySelectorAll('[data-raccolta]').forEach(b => b.addEventListener('click', () => { _correnteId = b.dataset.raccolta; _limite = 150; renderRaccolte(); }));
+  cont.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { _tab = b.dataset.tab; _limite = 150; renderRaccolte(); }));
+  // Ridimensionamento colonne
+  cont.querySelectorAll('[data-resize]').forEach(h => {
+    h.addEventListener('click', e => e.stopPropagation());
+    h.addEventListener('dblclick', async e => { e.stopPropagation(); if (r.larghezze) delete r.larghezze[h.dataset.resize]; await salvaDefs(); renderRaccolte(); });
+    h.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
+      const id = h.dataset.resize, col = cont.querySelector(`col[data-col="${id}"]`), tab = cont.querySelector('.rac-tabella');
+      const dentro = cont.querySelector('#rac-scroll-top > div');
+      const w0 = parseInt(col.style.width, 10), t0 = parseInt(tab.style.width, 10), x0 = e.clientX;
+      const muovi = ev => { const w = Math.max(50, w0 + ev.clientX - x0); col.style.width = w + 'px'; tab.style.width = (t0 + w - w0) + 'px'; if (dentro) dentro.style.width = tab.style.width; };
+      const fine = async () => {
+        h.removeEventListener('pointermove', muovi); h.removeEventListener('pointerup', fine); h.removeEventListener('pointercancel', fine);
+        r.larghezze = { ...(r.larghezze || {}), [id]: parseInt(col.style.width, 10) }; await salvaDefs();
+      };
+      h.addEventListener('pointermove', muovi); h.addEventListener('pointerup', fine); h.addEventListener('pointercancel', fine);
+    });
+  });
+  cont.querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', () => {
+    const col = th.dataset.sort;
+    _sort = { col, dir: _sort.col === col && _sort.dir === 'asc' ? 'desc' : 'asc' };
+    try { localStorage.setItem('groviglio-sort', JSON.stringify(_sort)); } catch (_) { /* facoltativo */ }
+    renderRaccolte();
+  }));
+
+  const cerca = cont.querySelector('#rac-cerca');
+  let timer = null;
+  cerca?.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      _query = cerca.value; _limite = 150;
+      await renderRaccolte();
+      const nuovo = document.getElementById('rac-cerca');
+      nuovo?.focus(); nuovo?.setSelectionRange(nuovo.value.length, nuovo.value.length);
+    }, 250);
+  });
+
+  cont.querySelectorAll('[data-colonna]').forEach(cb => cb.addEventListener('change', async () => {
+    const id = cb.dataset.colonna; const cur = (r.colonne || []).filter(x => x !== id);
+    r.colonne = cb.checked ? [...cur, id] : cur;          // le nuove colonne vanno in fondo
+    await salvaDefs();
+    const aperto = cont.querySelector('.rac-colonne')?.open;
+    await renderRaccolte();
+    if (aperto) document.querySelector('.rac-colonne')?.setAttribute('open', '');
+  }));
+  // Ordine delle colonne: ▲ ▼ scambiano con la vicina
+  const sposta = async (id, d) => {
+    const a = [...(r.colonne || [])]; const i = a.indexOf(id); const j = i + d;
+    if (i < 0 || j < 0 || j >= a.length) return;
+    [a[i], a[j]] = [a[j], a[i]]; r.colonne = a; await salvaDefs();
+    await renderRaccolte(); document.querySelector('.rac-colonne')?.setAttribute('open', '');
+  };
+  cont.querySelectorAll('[data-su]').forEach(b => b.addEventListener('click', () => sposta(b.dataset.su, -1)));
+  cont.querySelectorAll('[data-giu]').forEach(b => b.addEventListener('click', () => sposta(b.dataset.giu, 1)));
+
+  cont.querySelector('[data-azione="nuovo"]')?.addEventListener('click', () => nuovoTicket());
+  cont.querySelector('[data-azione="campi"]')?.addEventListener('click', () => apriGestioneCampi());
+  cont.querySelector('[data-azione="elimina-filtrati"]')?.addEventListener('click', async () => {
+    const lista = righe;
+    if (!lista.length) { alert('Nessun ticket nel filtro attuale.'); return; }
+    const filtro = _query ? `ricerca “${_query}”` : 'nessuna ricerca';
+    const esempi = lista.slice(0, 5).map(e => e.titolo).join(', ');
+    const scritto = prompt(`Stai per ELIMINARE ${lista.length} ticket (${_tab}, ${filtro}).\nEsempi: ${esempi}…\n\nNon si può annullare. Per confermare scrivi il numero ${lista.length}:`);
+    if (scritto === null || scritto.trim() !== String(lista.length)) return;
+    const db = await openDB(); const tx = db.transaction('elementi', 'readwrite');
+    lista.forEach(e => tx.objectStore('elementi').delete(e.id));
+    await new Promise((ok, ko) => { tx.oncomplete = ok; tx.onerror = () => ko(tx.error); });
+    log(`Eliminati ${lista.length} ticket (filtro: ${filtro})`, 'sistema');
+    renderRaccolte();
+  });
+  cont.querySelector('[data-azione="anytype"]')?.addEventListener('click', () => apriImportAnytype());
+  cont.querySelector('[data-azione="nuova-raccolta"]')?.addEventListener('click', () => apriNuovaRaccolta());
+  cont.querySelector('[data-azione="altri"]')?.addEventListener('click', () => { _limite += 150; renderRaccolte(); });
+
+  // Righe: titolo, spunta completato, celle modificabili
+  cont.querySelectorAll('tbody tr').forEach(tr => {
+    const id = tr.dataset.id;
+    tr.querySelector('.rac-apri')?.addEventListener('click', () => apriTicket(id));
+    tr.querySelector('.rac-ok')?.addEventListener('change', async (e) => { await impostaCompletato(id, e.target.checked); renderRaccolte(); });
+    tr.querySelectorAll('.rac-cella').forEach(td => td.addEventListener('click', (ev) => {
+      if (ev.target.closest('a')) return;           // i link si aprono normalmente
+      modificaCella(td, id, campo(r, td.dataset.campo));
+    }));
+  });
+}
+
+/* ─── Eliminare/unire una voce di un campo ────────────────────
+   Se dei ticket usano la voce, si sceglie dove spostarli (così i dati restano puliti)
+   oppure si lasciano senza valore. */
+async function eliminaVoce(r, c, o) {
+  const multi = c.tipo === 'etichette';
+  const tutti = (await getElementiTutti()).filter(e => e.raccoltaId === r.id);
+  const usano = tutti.filter(e => multi ? (e.campi?.[c.id] || []).includes(o.id) : e.campi?.[c.id] === o.id);
+  const altre = c.opzioni.filter(x => x.id !== o.id);
+  let destinazione = '';
+  if (usano.length) {
+    destinazione = await new Promise(ok => {
+      const ov = document.createElement('div'); ov.className = 'rac-overlay rac-overlay2';
+      ov.innerHTML = `<div class="rac-modale" style="max-width:480px"><div class="rac-m-testa"><strong style="flex:1">Elimina “${esc(o.label)}”</strong></div>
+        <div class="rac-m-corpo"><p><strong>${usano.length}</strong> ticket usano questa voce. Dove li sposto?</p>
+          <select class="form-input" id="rac-dest"><option value="">— lascia senza valore —</option>${altre.map(x => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join('')}</select>
+          <div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="btn btn-ghost" data-no>Annulla</button><button type="button" class="btn btn-primary" data-si>Elimina</button></div></div></div>`;
+      document.body.appendChild(ov);
+      ov.querySelector('[data-no]').onclick = () => { ov.remove(); ok(null); };
+      ov.querySelector('[data-si]').onclick = () => { const v = ov.querySelector('#rac-dest').value; ov.remove(); ok(v); };
+    });
+    if (destinazione === null) return false;
+  } else if (!confirm(`Eliminare la voce “${o.label}”?`)) return false;
+  for (const e of usano) {
+    let campi = { ...(e.campi || {}) };
+    if (multi) { const nuovi = (campi[c.id] || []).filter(x => x !== o.id); if (destinazione && !nuovi.includes(destinazione)) nuovi.push(destinazione); campi[c.id] = nuovi; }
+    else campi[c.id] = destinazione || null;
+    await aggiornaElemento(e.id, { campi, updatedAt: e.updatedAt });    // non cambio la data di modifica per una pulizia
+  }
+  c.opzioni = c.opzioni.filter(x => x.id !== o.id);
+  await salvaDefs();
+  log(`Voce “${o.label}” eliminata (${usano.length} ticket${destinazione ? ' spostati' : ''})`, 'sistema');
+  return true;
+}
+
+/* ─── Salvataggi ──────────────────────────────────────────── */
+async function impostaCompletato(id, valore) {
+  await aggiornaElemento(id, { completato: valore, stato: valore ? 'fatto' : 'da_fare', chiusoIl: valore ? new Date().toISOString() : null, chiusoOrigine: valore ? 'app' : null });
+  log(`Ticket ${valore ? 'completato' : 'riaperto'}`, 'sistema');
+}
+
+async function impostaCampo(id, c, valore) {
+  const el = await getElemento(id);
+  const campi = { ...(el.campi || {}), [c.id]: valore };
+  const mod = { campi };
+  if (c.scadenza) mod.scadenza = valore || null;       // "Entro il" alimenta la Dashboard
+  await aggiornaElemento(id, mod);
+}
+
+async function nuovoTicket() {
+  const r = raccolta();
+  const el = await creaElemento({ tipo: 'task', titolo: 'Nuovo ticket', raccoltaId: r.id, campi: {}, diario: [] });
+  log('Ticket creato', 'sistema');
+  await renderRaccolte();
+  apriTicket(el.id, true);
+}
+
+/* ─── Modifica diretta nelle celle ────────────────────────── */
+function modificaCella(td, id, c) {
+  if (!c || td.querySelector('input,textarea')) return;
+  const el = _cache.find(e => e.id === id);
+  const v = el?.campi?.[c.id];
+
+  if (c.tipo === 'casella') {
+    impostaCampo(id, c, !v).then(renderRaccolte);
+    return;
+  }
+  if (c.tipo === 'lungo') { apriTicket(id); return; }
+  if (c.tipo === 'selezione' || c.tipo === 'etichette') {
+    apriPopover(td, c, v, async (nuovo) => { await impostaCampo(id, c, nuovo); await renderRaccolte(); });
+    return;
+  }
+  // testo, link, data: campo di testo dentro la cella
+  const inp = document.createElement('input');
+  inp.type = c.tipo === 'data' ? 'date' : 'text';
+  inp.className = 'form-input rac-inline';
+  inp.value = c.tipo === 'data' ? (v ? String(v).split('T')[0] : '') : (v || '');
+  td.innerHTML = ''; td.appendChild(inp); inp.focus();
+  let fatto = false;
+  const salva = async (annulla) => {
+    if (fatto) return; fatto = true;
+    if (!annulla && inp.value !== (v || '')) await impostaCampo(id, c, inp.value.trim() || null);
+    renderRaccolte();
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') salva(false); if (e.key === 'Escape') salva(true); });
+  inp.addEventListener('blur', () => salva(false));
+}
+
+/* ─── Popover per selezione / etichette ───────────────────── */
+let _popover = null;
+function chiudiPopover() { _popover?.remove(); _popover = null; document.removeEventListener('mousedown', _fuori, true); }
+function _fuori(e) { if (_popover && !_popover.contains(e.target)) chiudiPopover(); }
+
+/** Menu a tendina con ricerca. Scrivere un testo nuovo e premere Invio crea la voce. */
+function apriPopover(ancora, c, valoreIniziale, onSalva) {
+  chiudiPopover();
+  const multi = c.tipo === 'etichette';
+  let sel = multi ? new Set(valoreIniziale || []) : (valoreIniziale || null);
+
+  const box = document.createElement('div');
+  box.className = 'rac-popover';
+  document.body.appendChild(box);
+  _popover = box;
+
+  const disegna = (filtro = '') => {
+    const f = filtro.trim().toLowerCase();
+    const voci = c.opzioni.filter(o => !f || o.label.toLowerCase().includes(f));
+    const esiste = c.opzioni.some(o => o.label.toLowerCase() === f);
+    box.innerHTML = `
+      <input type="text" class="form-input rac-pop-cerca" placeholder="Cerca o scrivi per creare…" value="${esc(filtro)}">
+      <div class="rac-pop-lista">
+        ${voci.map(o => {
+          const attiva = multi ? sel.has(o.id) : sel === o.id;
+          return `<button type="button" class="rac-pop-voce${attiva ? ' attiva' : ''}" data-opz="${esc(o.id)}">${multi ? (attiva ? '☑' : '☐') + ' ' : ''}${chip(o)}</button>`;
+        }).join('')}
+        ${f && !esiste ? `<button type="button" class="rac-pop-voce rac-pop-crea" data-crea="1">＋ Crea “${esc(filtro.trim())}”</button>` : ''}
+        ${!voci.length && !f ? '<div class="rac-pop-vuoto">Nessuna voce: scrivi per crearne una.</div>' : ''}
+      </div>
+      <div class="rac-pop-azioni">
+        ${!multi && sel ? '<button type="button" class="btn btn-ghost" data-azione="svuota">Svuota</button>' : ''}
+        ${multi ? '<button type="button" class="btn btn-primary" data-azione="ok">Fatto</button>' : ''}
+      </div>`;
+    const inp = box.querySelector('.rac-pop-cerca');
+    inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+    inp.addEventListener('input', () => disegna(inp.value));
+    inp.addEventListener('keydown', async e => {
+      if (e.key === 'Escape') chiudiPopover();
+      if (e.key === 'Enter') { e.preventDefault(); if (f && !esiste) await crea(inp.value.trim()); else if (voci.length === 1) await scegli(voci[0].id); }
+    });
+    box.querySelectorAll('[data-opz]').forEach(b => b.addEventListener('click', () => scegli(b.dataset.opz)));
+    box.querySelector('[data-crea]')?.addEventListener('click', () => crea(filtro.trim()));
+    box.querySelector('[data-azione="svuota"]')?.addEventListener('click', async () => { chiudiPopover(); await onSalva(null); });
+    box.querySelector('[data-azione="ok"]')?.addEventListener('click', async () => { chiudiPopover(); await onSalva([...sel]); });
+  };
+
+  const scegli = async (id) => {
+    if (multi) { sel.has(id) ? sel.delete(id) : sel.add(id); disegna(box.querySelector('.rac-pop-cerca').value); }
+    else { chiudiPopover(); await onSalva(id); }
+  };
+  const crea = async (label) => {
+    const o = { id: uid(), label, colore: c.opzioni.length % PALETTE };
+    c.opzioni.push(o);
+    await salvaDefs();
+    await scegli(o.id);
+  };
+
+  disegna();
+  const rc = ancora.getBoundingClientRect();
+  const larg = Math.min(280, window.innerWidth - 16);
+  box.style.width = larg + 'px';
+  box.style.left = Math.max(8, Math.min(rc.left, window.innerWidth - larg - 8)) + 'px';
+  const sotto = window.innerHeight - rc.bottom;
+  if (sotto < 280 && rc.top > sotto) { box.style.bottom = (window.innerHeight - rc.top + 4) + 'px'; }
+  else { box.style.top = (rc.bottom + 4) + 'px'; }
+  setTimeout(() => document.addEventListener('mousedown', _fuori, true), 0);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SCHEDA TICKET (finestra con campi e diario)
+═══════════════════════════════════════════════════════════ */
+function creaOverlay(classe) {
+  document.getElementById('rac-overlay')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'rac-overlay';
+  ov.className = 'rac-overlay';
+  ov.innerHTML = `<div class="rac-modale ${classe || ''}" role="dialog" aria-modal="true"></div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener('mousedown', e => { if (e.target === ov) chiudiOverlay(); });
+  return ov.querySelector('.rac-modale');
+}
+function chiudiOverlay() {
+  chiudiPopover();
+  document.getElementById('rac-overlay')?.remove();
+  if (document.getElementById('view-raccolte')?.classList.contains('active')) renderRaccolte();
+  else _callbacks.onChiudi?.();
+}
+
+export async function apriTicket(id, nuovo = false) {
+  await caricaDefs();
+  const el = await getElemento(id);
+  if (!el) return;
+  const r = _defs.find(d => d.id === el.raccoltaId) || raccolta();
+  const m = creaOverlay('rac-modale-ticket');
+
+  const disegnaCampo = c => {
+    const v = el.campi?.[c.id];
+    let ctrl;
+    switch (c.tipo) {
+      case 'lungo':
+        ctrl = `<textarea class="form-input rac-f-lungo" data-f="${esc(c.id)}" rows="4">${esc(v || '')}</textarea>`; break;
+      case 'data':
+        ctrl = `<input class="form-input" type="date" data-f="${esc(c.id)}" value="${esc(v ? String(v).split('T')[0] : '')}">`; break;
+      case 'casella':
+        ctrl = `<label class="rac-f-check"><input type="checkbox" data-f="${esc(c.id)}" ${v ? 'checked' : ''}> Sì</label>`; break;
+      case 'selezione': case 'etichette':
+        ctrl = `<button type="button" class="rac-f-scelta" data-scelta="${esc(c.id)}">${htmlCella(c, el)}</button>`; break;
+      default:
+        ctrl = `<input class="form-input" type="${c.tipo === 'link' ? 'url' : 'text'}" data-f="${esc(c.id)}" value="${esc(v || '')}">`;
+        if (/^tracking$/i.test(c.nome.trim())) ctrl += `<button type="button" class="btn btn-secondary rac-trk-btn" data-azione="apri-tracking" title="Apre il tracking del vettore scelto">🔎 Apri tracking</button>`;
+    }
+    return `<div class="rac-f${c.tipo === 'lungo' ? ' rac-f-largo' : ''}"><label class="rac-f-nome">${esc(c.nome)}</label>${ctrl}</div>`;
+  };
+
+  m.innerHTML = `
+    <div class="rac-m-testa">
+      <input class="rac-m-titolo" id="rac-titolo" value="${esc(el.titolo)}" aria-label="Titolo">
+      <button type="button" class="btn btn-ghost" data-azione="chiudi" aria-label="Chiudi">✕</button>
+    </div>
+    <div class="rac-m-corpo">
+      <label class="rac-m-ok"><input type="checkbox" id="rac-completato" ${el.completato ? 'checked' : ''}> Completato</label>
+      <div class="rac-campi">${r.campi.map(disegnaCampo).join('')}</div>
+
+      <div class="rac-diario">
+        <div class="rac-diario-testa">
+          <strong>📖 Diario</strong>
+          <button type="button" class="btn btn-primary" data-azione="agg">＋ aggiornamento</button>
+        </div>
+        <div id="rac-diario-lista"></div>
+      </div>
+
+
+      <div class="rac-immagini">
+        <div class="rac-diario-testa">
+          <strong>🖼️ Immagini</strong>
+          <span class="rac-m-info">incolla uno screenshot (Ctrl+V) oppure</span>
+          <button type="button" class="btn btn-secondary" data-azione="img">＋ immagine</button>
+          <input type="file" accept="image/*" multiple hidden id="rac-img-input">
+        </div>
+        <div class="rac-img-griglia" id="rac-img-griglia"></div>
+      </div>
+
+      ${nuovo ? '' : `      <details class="rac-ai" id="rac-ai">
+        <summary>🤖 Assistente AI su questo ticket</summary>
+        <div class="rac-ai-azioni">
+          <button type="button" class="btn btn-ghost" data-ai="Riassumi la situazione di questo ticket in 3-4 righe.">📋 Riassumi</button>
+          <button type="button" class="btn btn-ghost" data-ai="Qual è il prossimo passo consigliato per chiudere questo ticket? Elenca azioni concrete.">➡️ Prossimo passo</button>
+          <button type="button" class="btn btn-ghost" data-ai="Scrivi una bozza di messaggio da inviare al cliente/corriere in base alla situazione, in tono cortese e professionale.">✉️ Bozza messaggio</button>
+        </div>
+        <div class="rac-ai-chat" id="rac-ai-chat"></div>
+        <div class="rac-ai-input">
+          <textarea class="form-input" id="rac-ai-q" rows="2" placeholder="Chiedi qualcosa su questo ticket… (Invio per inviare)"></textarea>
+          <button type="button" class="btn btn-primary" id="rac-ai-invia">Invia</button>
+        </div>
+      </details>`}
+    </div>
+    <div class="rac-m-piede">
+      <button type="button" class="btn btn-danger" data-azione="elimina">🗑️ Elimina ticket</button>
+      <span class="rac-m-info">Creato il ${dataIt(el.createdAt)} · si salva da solo</span>
+    </div>`;
+
+  /* Diario: più recente in alto */
+  const disegnaDiario = () => {
+    const voci = [...(el.diario || [])].sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.creato || '').localeCompare(a.creato || ''));
+    m.querySelector('#rac-diario-lista').innerHTML = voci.length ? voci.map(d => `
+      <div class="rac-d-voce" data-did="${esc(d.id)}">
+        <input type="date" class="form-input rac-d-data" value="${esc(d.data || '')}">
+        <textarea class="form-input rac-d-testo" rows="1" placeholder="Cosa è successo?">${esc(d.testo || '')}</textarea>
+        <button type="button" class="btn btn-ghost rac-d-del" aria-label="Elimina aggiornamento">✕</button>
+      </div>`).join('') : '<div class="rac-pop-vuoto">Nessun aggiornamento. Premi “＋ aggiornamento” per scrivere il primo.</div>';
+
+    // I campi di testo crescono in altezza col contenuto
+    const cresci = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+    m.querySelectorAll('.rac-d-testo, .rac-f-lungo').forEach(t => { cresci(t); t.addEventListener('input', () => cresci(t)); });
+    m.querySelectorAll('.rac-d-voce').forEach(riga => {
+      const did = riga.dataset.did;
+      const salvaVoce = async () => {
+        const voce = el.diario.find(x => x.id === did); if (!voce) return;
+        voce.data = riga.querySelector('.rac-d-data').value || oggiISO();
+        voce.testo = riga.querySelector('.rac-d-testo').value;
+        await aggiornaElemento(el.id, { diario: el.diario });
+      };
+      riga.querySelector('.rac-d-data').addEventListener('change', async () => { await salvaVoce(); disegnaDiario(); });
+      riga.querySelector('.rac-d-testo').addEventListener('change', salvaVoce);
+      riga.querySelector('.rac-d-del').addEventListener('click', async () => {
+        if (!confirm('Eliminare questo aggiornamento del diario? Non si può annullare.')) return;
+        el.diario = el.diario.filter(x => x.id !== did);
+        await aggiornaElemento(el.id, { diario: el.diario });
+        disegnaDiario();
+      });
+    });
+  };
+  disegnaDiario();
+
+  /* Assistente AI limitato a questo ticket */
+  const testoContesto = () => {
+    const val = c => {
+      const v = el.campi?.[c.id];
+      if (v == null || v === '' || (Array.isArray(v) && !v.length)) return null;
+      const lab = x => (c.opzioni || []).find(o => o.id === x)?.label || x;
+      return Array.isArray(v) ? v.map(lab).join(', ') : (c.tipo === 'selezione' ? lab(v) : (c.tipo === 'casella' ? 'Sì' : v));
+    };
+    const campi = r.campi.map(c => { const v = val(c); return v == null ? null : `- ${c.nome}: ${v}`; }).filter(Boolean).join('\n');
+    const diario = [...(el.diario || [])].sort((a, b) => (a.data || '').localeCompare(b.data || '')).map(d => `- ${d.data || ''}: ${d.testo || ''}`).join('\n');
+    return `TICKET: ${el.titolo}\nStato: ${el.completato ? 'chiuso/completato' : 'aperto'}\nCreato il: ${dataIt(el.createdAt)}\n\nCAMPI:\n${campi || '(nessuno)'}\n\nDESCRIZIONE:\n${el.descrizione || '(vuota)'}\n\nDIARIO (cronologico):\n${diario || '(vuoto)'}`;
+  };
+  /* Immagini del ticket: compresse prima di essere salvate */
+  const disegnaImmagini = () => {
+    const g = m.querySelector('#rac-img-griglia'); if (!g) return;
+    g.innerHTML = (el.immagini || []).map((im, i) => `<div class="rac-img"><img src="${im.data}" alt="${esc(im.nome || 'immagine')}" data-ingrandisci="${i}"><button type="button" class="rac-img-x" data-togli="${i}" aria-label="Rimuovi">✕</button></div>`).join('') || '<div class="rac-pop-vuoto">Nessuna immagine.</div>';
+    g.querySelectorAll('[data-ingrandisci]').forEach(i => i.addEventListener('click', () => {
+      const ov = document.createElement('div'); ov.className = 'rac-lightbox'; ov.innerHTML = `<img src="${i.src}" alt="">`;
+      ov.addEventListener('click', () => ov.remove()); document.body.appendChild(ov);
+    }));
+    g.querySelectorAll('[data-togli]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Rimuovere questa immagine dal ticket?')) return;
+      el.immagini.splice(+b.dataset.togli, 1); await aggiornaElemento(el.id, { immagini: el.immagini }); disegnaImmagini();
+    }));
+  };
+  const aggiungiImmagini = async files => {
+    for (const f of files) {
+      if (!f.type.startsWith('image/')) continue;
+      if (f.size > 15 * 1024 * 1024) { alert(`“${f.name}” è troppo grande (max 15 MB).`); continue; }
+      try {
+        const rid = await comprimiImmagine(f);
+        el.immagini = [...(el.immagini || []), { nome: f.name || 'screenshot', data: rid.data }];
+        await aggiornaElemento(el.id, { immagini: el.immagini });
+        const info = m.querySelector('.rac-immagini .rac-m-info'); if (info) info.textContent = `${f.name || 'screenshot'}: ${risparmio(rid)}`;
+      } catch (_) { alert('Non riesco a leggere questa immagine.'); }
+    }
+    disegnaImmagini();
+  };
+  m.querySelector('[data-azione="img"]').addEventListener('click', () => m.querySelector('#rac-img-input').click());
+  m.querySelector('#rac-img-input').addEventListener('change', e => { aggiungiImmagini([...e.target.files]); e.target.value = ''; });
+  m.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); aggiungiImmagini(fs); } });
+  disegnaImmagini();
+
+  const chatAI = []; // cronologia solo in questa finestra
+  const boxAI = m.querySelector('#rac-ai-chat');
+  const chiedi = async domanda => {
+    domanda = (domanda || '').trim(); if (!domanda) return;
+    chatAI.push({ role: 'user', content: domanda });
+    boxAI.insertAdjacentHTML('beforeend', `<div class="rac-ai-msg utente">${esc(domanda)}</div>`);
+    const att = document.createElement('div'); att.className = 'rac-ai-msg'; att.textContent = '⏳ sto pensando…'; boxAI.appendChild(att);
+    try {
+      const ris = await chiediAssistente(testoContesto(), chatAI.slice(-10));
+      chatAI.push({ role: 'assistant', content: ris });
+      att.innerHTML = (window.marked ? window.marked.parse(ris) : esc(ris)) +
+        '<div class="rac-ai-msg-az"><button type="button" class="btn btn-ghost" data-copia>📄 Copia</button><button type="button" class="btn btn-ghost" data-diario>＋ Aggiungi al diario</button></div>';
+      att.querySelector('[data-copia]').onclick = () => { navigator.clipboard?.writeText(ris); };
+      att.querySelector('[data-diario]').onclick = async () => {
+        el.diario = [...(el.diario || []), { id: 'd' + Date.now().toString(36), data: oggiISO(), testo: ris, creato: new Date().toISOString() }];
+        await aggiornaElemento(el.id, { diario: el.diario }); disegnaDiario();
+      };
+    } catch (e) {
+      chatAI.pop();
+      att.textContent = '⚠️ ' + (e?.message || 'Errore dell’AI') + ' — controlla provider e chiave in Impostazioni.';
+    }
+    boxAI.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  };
+  m.querySelectorAll('[data-ai]').forEach(b => b.addEventListener('click', () => chiedi(b.dataset.ai)));
+  const qAI = m.querySelector('#rac-ai-q');
+  const inviaAI = () => { const t = qAI.value; qAI.value = ''; chiedi(t); };
+  m.querySelector('#rac-ai-invia')?.addEventListener('click', inviaAI);
+  qAI?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); inviaAI(); } });
+  m.querySelectorAll('.rac-f-lungo').forEach(t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; t.addEventListener('input', () => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }); });
+
+  /* Eventi */
+  m.querySelector('[data-azione="chiudi"]').addEventListener('click', chiudiOverlay);
+  m.querySelector('[data-azione="apri-tracking"]')?.addEventListener('click', () => {
+    const u = urlTracking(r, el);
+    if (u) window.open(u, '_blank', 'noopener');
+    else alert('Imposta il Vettore e scrivi il numero di tracking. Se il vettore non ha un link, aggiungilo in Impostazioni › Link tracking.');
+  });
+  m.querySelector('[data-azione="agg"]').addEventListener('click', async () => {
+    el.diario = [...(el.diario || []), { id: uid(), data: oggiISO(), testo: '', creato: new Date().toISOString() }];
+    await aggiornaElemento(el.id, { diario: el.diario });
+    disegnaDiario();
+    m.querySelector('.rac-d-voce .rac-d-testo')?.focus();      // la più recente è in cima
+  });
+  m.querySelector('[data-azione="elimina"]').addEventListener('click', async () => {
+    if (!confirm(`Eliminare il ticket “${el.titolo}”? Non si può annullare.`)) return;
+    await eliminaElemento(el.id);
+    log('Ticket eliminato', 'sistema');
+    chiudiOverlay();
+  });
+  m.querySelector('#rac-titolo').addEventListener('change', async e => {
+    el.titolo = e.target.value.trim() || 'Senza titolo';
+    await aggiornaElemento(el.id, { titolo: el.titolo });
+  });
+  m.querySelector('#rac-completato').addEventListener('change', e => { el.completato = e.target.checked; impostaCompletato(el.id, e.target.checked); });
+
+  m.querySelectorAll('[data-f]').forEach(inp => inp.addEventListener('change', async () => {
+    const c = campo(r, inp.dataset.f);
+    const val = inp.type === 'checkbox' ? inp.checked : (inp.value.trim() || null);
+    el.campi = { ...(el.campi || {}), [c.id]: val };
+    await impostaCampo(el.id, c, val);
+  }));
+  m.querySelectorAll('[data-scelta]').forEach(b => b.addEventListener('click', () => {
+    const c = campo(r, b.dataset.scelta);
+    apriPopover(b, c, el.campi?.[c.id], async (nuovo) => {
+      el.campi = { ...(el.campi || {}), [c.id]: nuovo };
+      await impostaCampo(el.id, c, nuovo);
+      b.innerHTML = htmlCella(c, el);
+    });
+  }));
+
+  if (nuovo) { const t = m.querySelector('#rac-titolo'); t.focus(); t.select(); }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   GESTIONE CAMPI E RACCOLTE
+═══════════════════════════════════════════════════════════ */
+function apriGestioneCampi() {
+  const r = raccolta();
+  const m = creaOverlay('rac-modale-campi');
+
+  const disegna = () => {
+    m.innerHTML = `
+      <div class="rac-m-testa"><strong class="rac-m-titolo-fisso">⚙️ Campi di “${esc(r.nome)}”</strong>
+        <button type="button" class="btn btn-ghost" data-azione="chiudi">✕</button></div>
+      <div class="rac-m-corpo">
+        <div class="rac-nome-raccolta">
+          <label class="rac-f-nome">Nome della raccolta</label>
+          <input class="form-input" id="rac-nome-r" value="${esc(r.nome)}">
+        </div>
+        ${r.campi.map(c => `
+          <div class="rac-campo-riga" data-cid="${esc(c.id)}">
+            <div class="rac-campo-testa">
+              <input class="form-input rac-campo-nome" value="${esc(c.nome)}">
+              <select class="toolbar-select rac-campo-tipo-sel" data-tipo-campo title="Cambia il tipo del campo">${Object.entries(TIPI_CAMPO).map(([k, v]) => `<option value="${k}" ${k === c.tipo ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
+              ${c.scadenza ? '<span class="rac-campo-tipo">alimenta la Dashboard</span>' : ''}
+              <button type="button" class="btn btn-ghost" data-azione="del-campo" aria-label="Elimina campo">🗑️</button>
+            </div>
+            ${(c.tipo === 'selezione' || c.tipo === 'etichette') ? `
+              <div class="rac-opzioni">
+                ${c.opzioni.map(o => `<span class="opz opz-c${o.colore % PALETTE} rac-opz-gestione" data-oid="${esc(o.id)}">
+                  <span class="rac-opz-colore" title="Cambia colore">●</span>${esc(o.label)}<span class="rac-opz-x" title="Elimina voce">✕</span></span>`).join('')}
+                <span class="rac-pop-vuoto">${c.opzioni.length ? '' : 'Nessuna voce: si creano scrivendo direttamente nelle celle.'}</span>
+              </div>` : ''}
+          </div>`).join('')}
+        <div class="rac-nuovo-campo">
+          <input class="form-input" id="rac-nc-nome" placeholder="Nome del nuovo campo">
+          <select class="toolbar-select" id="rac-nc-tipo">${Object.entries(TIPI_CAMPO).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('')}</select>
+          <button type="button" class="btn btn-primary" data-azione="add-campo">＋ Aggiungi campo</button>
+        </div>
+      </div>
+      <div class="rac-m-piede">
+        <button type="button" class="btn btn-danger" data-azione="del-raccolta">🗑️ Elimina raccolta</button>
+        <span class="rac-m-info">Eliminare un campo nasconde i dati: non cancella i ticket.</span>
+      </div>`;
+
+    m.querySelector('[data-azione="chiudi"]').addEventListener('click', chiudiOverlay);
+    m.querySelector('#rac-nome-r').addEventListener('change', async e => { r.nome = e.target.value.trim() || r.nome; await salvaDefs(); });
+    m.querySelectorAll('.rac-campo-riga').forEach(riga => {
+      const c = campo(r, riga.dataset.cid);
+      riga.querySelector('.rac-campo-nome').addEventListener('change', async e => { c.nome = e.target.value.trim() || c.nome; await salvaDefs(); });
+      riga.querySelector('[data-tipo-campo]').addEventListener('change', async (e) => {
+        const nuovo = e.target.value;
+        if (!confirm(`Cambiare “${c.nome}” da “${TIPI_CAMPO[c.tipo]?.label}” a “${TIPI_CAMPO[nuovo]?.label}”?\n\nI valori già inseriti vengono convertiti (le voci colorate diventano testo, il testo diventa voci). Se un valore non si può convertire resta vuoto.`)) { e.target.value = c.tipo; return; }
+        const persi = await convertiCampo(r, c, nuovo);
+        if (persi) alert(`${persi} valori non erano convertibili e sono rimasti vuoti.`);
+        disegna();
+      });
+      riga.querySelector('[data-azione="del-campo"]').addEventListener('click', async () => {
+        if (!confirm(`Eliminare il campo “${c.nome}” da questa raccolta?`)) return;
+        r.campi = r.campi.filter(x => x.id !== c.id); r.colonne = (r.colonne || []).filter(x => x !== c.id);
+        await salvaDefs(); disegna();
+      });
+      riga.querySelectorAll('.rac-opz-gestione').forEach(sp => {
+        const o = c.opzioni.find(x => x.id === sp.dataset.oid);
+        sp.querySelector('.rac-opz-colore').addEventListener('click', ev => {
+          ev.stopPropagation();
+          // Tavolozza con tutti gli 8 colori: si sceglie quello che si vuole
+          riga.querySelectorAll('.rac-palette').forEach(p => p.remove());
+          const pal = document.createElement('span'); pal.className = 'rac-palette';
+          pal.innerHTML = Array.from({ length: PALETTE }, (_, i) => `<button type="button" class="opz opz-c${i}${i === o.colore % PALETTE ? ' sel' : ''}" data-col="${i}" title="Colore ${i + 1}">●</button>`).join('');
+          sp.after(pal);
+          pal.addEventListener('click', async e => {
+            const b = e.target.closest('[data-col]'); if (!b) return;
+            o.colore = +b.dataset.col; await salvaDefs(); disegna();
+          });
+        });
+        sp.querySelector('.rac-opz-x').addEventListener('click', async () => {
+          if (await eliminaVoce(r, c, o)) { disegna(); }
+        });
+      });
+    });
+    m.querySelector('[data-azione="add-campo"]').addEventListener('click', async () => {
+      const nome = m.querySelector('#rac-nc-nome').value.trim(); if (!nome) return;
+      const tipo = m.querySelector('#rac-nc-tipo').value;
+      r.campi.push({ id: uid(), nome, tipo, ...(tipo === 'selezione' || tipo === 'etichette' ? { opzioni: [] } : {}) });
+      await salvaDefs(); disegna();
+    });
+    m.querySelector('[data-azione="del-raccolta"]').addEventListener('click', async () => {
+      const n = _cache.length;
+      if (!confirm(`Eliminare la raccolta “${r.nome}” e i suoi ${n} ticket? Non si può annullare.`)) return;
+      for (const t of _cache) await eliminaElemento(t.id);
+      _defs = _defs.filter(d => d.id !== r.id); _correnteId = null;
+      await salvaDefs(); chiudiOverlay();
+    });
+  };
+  disegna();
+}
+
+/** Converte il tipo di un campo e i valori dei ticket. Ritorna quanti valori non erano convertibili. */
+async function convertiCampo(r, c, nuovo) {
+  const vecchio = c.tipo; if (vecchio === nuovo) return 0;
+  const èSel = t => t === 'selezione' || t === 'etichette';
+  const èTesto = t => t === 'testo' || t === 'lungo' || t === 'link';
+  const ticket = (await getElementiTutti()).filter(e => e.raccoltaId === r.id);
+  if (èSel(nuovo) && !c.opzioni) c.opzioni = [];
+  const opzione = label => { let o = c.opzioni.find(x => x.label.toLowerCase() === label.toLowerCase());
+    if (!o) { o = { id: uid(), label, colore: c.opzioni.length % PALETTE }; c.opzioni.push(o); } return o.id; };
+  const etichette = v => (Array.isArray(v) ? v : (v ? [v] : [])).map(id => (c.opzioni || []).find(o => o.id === id)?.label).filter(Boolean);
+  let persi = 0;
+
+  for (const t of ticket) {
+    const v = t.campi?.[c.id];
+    if (v == null || v === '' || (Array.isArray(v) && !v.length)) continue;
+    let nv = null;
+    // 1) dal valore vecchio al testo
+    let testo = '';
+    if (èSel(vecchio)) testo = etichette(v).join(', ');
+    else if (vecchio === 'data') testo = String(v).slice(0, 10);
+    else if (vecchio === 'casella') testo = v ? 'sì' : '';
+    else testo = String(v);
+    // 2) dal testo al nuovo tipo
+    if (èTesto(nuovo)) nv = testo;
+    else if (nuovo === 'selezione') { const prima = testo.split(/\s*[,;]\s*/).filter(Boolean)[0]; nv = prima ? opzione(prima) : null; }
+    else if (nuovo === 'etichette') nv = testo.split(/\s*[,;]\s*/).filter(Boolean).map(opzione);
+    else if (nuovo === 'casella') nv = (vecchio === 'casella' ? !!v : /^(s[iì]|x|true|1|ok|vero)$/i.test(testo) || (èSel(vecchio) && !!testo));
+    else if (nuovo === 'data') {
+      const m = testo.match(/^(\d{4}-\d{2}-\d{2})/) || testo.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      nv = !m ? null : (m.length === 2 ? m[1] : `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`);
+    }
+    if (nv == null || (Array.isArray(nv) && !nv.length)) { persi++; const { [c.id]: _x, ...resto } = t.campi; await aggiornaElemento(t.id, { campi: resto }); continue; }
+    await aggiornaElemento(t.id, { campi: { ...t.campi, [c.id]: nv } });
+  }
+  if (!èSel(nuovo)) delete c.opzioni;
+  if (c.scadenza && nuovo !== 'data') { c.scadenza = false; for (const t of ticket) if (t.scadenza) await aggiornaElemento(t.id, { scadenza: null }); }
+  c.tipo = nuovo;
+  await salvaDefs();
+  return persi;
+}
+
+function apriNuovaRaccolta() {
+  const m = creaOverlay('rac-modale-campi');
+  m.innerHTML = `
+    <div class="rac-m-testa"><strong class="rac-m-titolo-fisso">＋ Nuova raccolta</strong>
+      <button type="button" class="btn btn-ghost" data-azione="chiudi">✕</button></div>
+    <div class="rac-m-corpo">
+      <label class="rac-f-nome">Nome</label>
+      <input class="form-input" id="rac-nr-nome" placeholder="Es. Resi Amazon">
+      <label class="rac-f-nome" style="margin-top:12px">Parti da</label>
+      <select class="toolbar-select" id="rac-nr-base">
+        <option value="ticket">Gli stessi campi dei Ticket</option>
+        <option value="vuota">Vuota (solo titolo)</option>
+      </select>
+      <div style="margin-top:16px"><button type="button" class="btn btn-primary" data-azione="crea">Crea raccolta</button></div>
+    </div>`;
+  m.querySelector('[data-azione="chiudi"]').addEventListener('click', chiudiOverlay);
+  m.querySelector('[data-azione="crea"]').addEventListener('click', async () => {
+    const nome = m.querySelector('#rac-nr-nome').value.trim(); if (!nome) return;
+    const nuova = m.querySelector('#rac-nr-base').value === 'ticket' ? modelloTicket() : { id: uid(), icona: '📋', campi: [], colonne: [] };
+    nuova.id = uid(); nuova.nome = nome;
+    _defs.push(nuova); _correnteId = nuova.id; await salvaDefs(); chiudiOverlay();
+  });
+  m.querySelector('#rac-nr-nome').focus();
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   Impostazioni › Link tracking per vettore
+   Per ogni voce del campo “Vettore” si può scrivere un indirizzo con {tracking} al posto del numero.
+═══════════════════════════════════════════════════════════ */
+export async function apriLinkTracking() {
+  await caricaDefs();
+  const voci = new Map();                      // nome minuscolo → etichetta
+  for (const r of _defs) for (const c of r.campi) if (c.tipo === 'selezione' && /^vettore$/i.test(c.nome.trim())) c.opzioni.forEach(o => voci.set(o.label.trim().toLowerCase(), o.label));
+  for (const k of Object.keys(_trk)) if (!voci.has(k) && !['bartolini', 'poste italiane'].includes(k)) voci.set(k, k.toUpperCase());
+  const m = creaOverlay('rac-modale-campi');
+  m.innerHTML = `
+    <div class="rac-m-testa"><strong class="rac-m-titolo-fisso">🔎 Link tracking per vettore</strong>
+      <button type="button" class="btn btn-ghost" data-azione="chiudi">✕</button></div>
+    <div class="rac-m-corpo">
+      <div class="rac-m-info">Nell'indirizzo scrivi <code>{tracking}</code> dove va il numero di spedizione. Nei ticket il numero diventa un link cliccabile e compare il pulsante “Apri tracking”. Lascia vuoto per non avere il link.</div>
+      ${[...voci].map(([k, nome]) => `<div class="rac-campo-riga"><label class="rac-f-nome">${esc(nome)}</label>
+        <input class="form-input" data-vk="${esc(k)}" placeholder="https://…{tracking}" value="${esc(_trk[k] || '')}"></div>`).join('')}
+      <div class="rac-m-info"><button type="button" class="btn btn-primary" data-azione="salva-trk">Salva</button></div>
+    </div>`;
+  m.querySelector('[data-azione="chiudi"]').addEventListener('click', chiudiOverlay);
+  m.querySelector('[data-azione="salva-trk"]').addEventListener('click', async () => {
+    const nuovo = {};
+    m.querySelectorAll('[data-vk]').forEach(i => { nuovo[i.dataset.vk] = i.value.trim(); });
+    await setImpostazione('trackingLink', nuovo);
+    _trk = nuovo; chiudiOverlay();
+  });
+}

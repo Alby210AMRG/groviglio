@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="it" data-bs-theme="dark" data-fontsize="1x">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Groviglio – Gestisci appunti, idee e progetti come un grafo visivo. Offline-first.">
+  <meta name="theme-color" content="#182433">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Groviglio">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="Groviglio – Il tuo secondo cervello">
+  <meta property="og:description" content="Gestisci appunti, idee e progetti come un grafo visivo.">
+  <meta property="og:type" content="website">
+
+  <title>Groviglio – Il tuo secondo cervello</title>
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="/groviglio/manifest.json">
+
+  <!-- Apple Touch Icons -->
+  <link rel="apple-touch-icon" href="/groviglio/icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="/groviglio/icons/icon-152.png">
+  <link rel="apple-touch-icon" sizes="144x144" href="/groviglio/icons/icon-144.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/x-icon" href="/groviglio/icons/favicon.ico?v=1.1.5">
+  <link rel="icon" type="image/png" sizes="32x32" href="/groviglio/icons/icon-96.png?v=1.1.5">
+  <link rel="shortcut icon" href="/groviglio/icons/favicon.ico?v=1.1.5">
+
+  <!-- Applica il tema salvato prima del rendering (evita il lampo). Migra i vecchi temi: dracula -> dark -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('groviglio-tema');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-bs-theme', t);
+      } catch (e) { /* storage non disponibile: resta il tema scuro */ }
+    })();
+  </script>
+
+  <!-- Recovery screen styles (inline - funziona anche se CSS principale fallisce) -->
+  <style>
+    #recovery-screen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #0D0F18;
+      z-index: 99999;
+      font-family: 'Outfit', system-ui, sans-serif;
+      color: #EEF2FF;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+    #recovery-screen.visible { display: flex; }
+    .rec-icon { font-size: 2.5rem; margin-bottom: 16px; }
+    .rec-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 8px; }
+    .rec-sub { font-size: .82rem; color: #94A3B8; max-width: 360px; line-height: 1.6; margin-bottom: 24px; }
+    .rec-box {
+      background: #181B2A; border: 1px solid #2E3250;
+      border-radius: 14px; padding: 20px; max-width: 420px;
+      width: 100%; margin-bottom: 16px; text-align: left;
+    }
+    .rec-box-title { font-size: .7rem; font-weight: 700; letter-spacing: .08em;
+      text-transform: uppercase; color: #F5B923; margin-bottom: 12px; }
+    .rec-status { font-size: .75rem; color: #94A3B8; margin-bottom: 12px;
+      background: #0D0F18; border-radius: 8px; padding: 8px 12px; font-family: monospace; }
+    .rec-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 11px 20px; border-radius: 10px; border: none;
+      font-family: inherit; font-size: .85rem; font-weight: 700;
+      cursor: pointer; transition: opacity .2s; margin-bottom: 8px;
+    }
+    .rec-btn:last-child { margin-bottom: 0; }
+    .rec-btn:hover { opacity: .88; }
+    .rec-btn-primary { background: linear-gradient(135deg, #F5B923, #F76707); color: #171A21; }
+    .rec-btn-secondary { background: #252A40; color: #94A3B8; border: 1px solid #2E3250; }
+    .rec-btn-safe { background: rgba(54,211,153,.12); color: #36D399; border: 1px solid rgba(54,211,153,.25); }
+    .rec-note { font-size: .68rem; color: #4A5278; max-width: 360px; line-height: 1.5; }
+  </style>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/groviglio/css/app.css">
+
+  <!-- Preconnect fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════
+     SPLASH SCREEN
+══════════════════════════════════════════════════════════ -->
+<div id="splash">
+  <img src="/groviglio/icons/icon-192.png" alt="Groviglio" class="splash-logo">
+  <div class="splash-name">Groviglio</div>
+  <div class="splash-sub">Il tuo secondo cervello</div>
+  <div class="splash-loader">
+    <div class="splash-loader-bar"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     BANNER AGGIORNAMENTO
+══════════════════════════════════════════════════════════ -->
+<div id="update-banner">
+  <span>🚀</span>
+  <span id="update-msg">Nuova versione disponibile</span>
+  <button id="update-aggiorna">Aggiorna</button>
+  <button id="update-chiudi"
+    style="background:transparent;border:none;color:#fff;cursor:pointer;font-size:1rem;padding:0 4px">
+    ✕
+  </button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     BANNER BACKUP
+══════════════════════════════════════════════════════════ -->
+<div id="backup-banner">
+  <div>
+    <div class="backup-banner-title">💾 Backup disponibile</div>
+    <div class="backup-banner-sub" id="backup-count">Dati pronti per il backup</div>
+  </div>
+  <div class="backup-banner-actions">
+    <button class="btn btn-primary" id="backup-scarica">⬇ Scarica</button>
+    <button class="btn btn-ghost" id="backup-ignora">Ignora</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     APP SHELL
+══════════════════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- ── SIDEBAR ─────────────────────────────────────────── -->
+  <nav id="sidebar">
+
+    <!-- Logo -->
+    <div class="sidebar-logo">
+      <img src="/groviglio/icons/icon-192.png" alt="Groviglio" onerror="this.style.display='none'">
+      <div class="sidebar-logo-text">
+        <span class="sidebar-logo-name">Groviglio</span>
+        <span class="sidebar-logo-sub">Il tuo secondo cervello</span>
+      </div>
+      <button class="sidebar-toggle" id="btn-toggle-menu" aria-label="Riduci o allarga il menu" title="Riduci o allarga il menu">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </div>
+
+    <!-- Ricerca globale -->
+    <div class="sidebar-search">
+      <div class="search-box">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="search-global" type="search" placeholder="Cerca in tutto…" autocomplete="off">
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <div class="sidebar-nav">
+
+      <div class="nav-section-label">Oggi</div>
+      <button class="nav-item" data-view="dashboard">
+        <svg class="nav-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span class="nav-label">Dashboard</span>
+      </button>
+
+      <div class="nav-section-label">Ticket</div>
+      <button class="nav-item" data-view="raccolte">
+        <svg class="nav-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5v2M15 11v2M15 17v2"/><path d="M5 5h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7a2 2 0 0 1 2-2z"/></svg>
+        <span class="nav-label">Raccolte ticket</span>
+      </button>
+
+      <button class="nav-item" data-view="statistiche">
+        <svg class="nav-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="20" y2="20"/><rect x="5" y="11" width="3.5" height="9" rx="1"/><rect x="10.3" y="5" width="3.5" height="15" rx="1"/><rect x="15.5" y="14" width="3.5" height="6" rx="1"/></svg>
+        <span class="nav-label">Statistiche ticket</span>
+      </button>
+
+      <div class="nav-section-label">Appunti e progetti</div>
+      <button class="nav-item" data-view="elenco">
+        <svg class="nav-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="5" cy="6" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="18" r="1"/></svg>
+        <span class="nav-label">Elenco</span>
+        <span class="nav-item-badge" id="badge-totale">0</span>
+      </button>
+
+      <button class="nav-item" data-view="grafo">
+        <svg class="nav-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="19" cy="18" r="2"/><path d="M10 10.5 6.5 6.5M14 10.8l3.6-3.4M10.3 13.8 7.5 17.4M14 13.5l3.7 3"/></svg>
+        <span class="nav-label">Mappa collegamenti</span>
+      </button>
+
+      <button class="nav-item" data-view="albero">
+        <svg class="nav-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg>
+        <span class="nav-label">Struttura ad albero</span>
+      </button>
+
+      <button class="nav-item" data-view="tabella">
+        <svg class="nav-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+        <span class="nav-label">Tabella</span>
+      </button>
+
+      <div class="nav-section-label">Assistente</div>
+      <button class="nav-item" data-view="chat">
+        <svg class="nav-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
+        <span class="nav-label">Chat AI</span>
+      </button>
+
+      <!-- Filtri tipo -->
+
+
+    </div>
+
+    <!-- Crea -->
+    <div class="sidebar-crea">
+      <button class="btn-crea" id="btn-crea-sidebar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Nuovo elemento
+      </button>
+    </div>
+
+    <!-- Footer -->
+    <div class="sidebar-footer">
+      <button class="nav-item" data-view="impostazioni" style="width:100%">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        Impostazioni
+      </button>
+    </div>
+
+  </nav>
+
+  <!-- ── MAIN ────────────────────────────────────────────── -->
+  <main id="main">
+
+    <!-- Topbar -->
+    <header id="topbar">
+      <button class="topbar-menu-btn" aria-label="Menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+      <span class="topbar-title">Tutti gli elementi</span>
+      <div class="topbar-actions">
+        <!-- Versione installata (riempita da ui.js) -->
+        <span id="header-version" class="header-version" title="Versione installata"></span>
+        <!-- Stato online/offline -->
+        <div id="online-indicator"
+          style="width:8px;height:8px;border-radius:50%;background:var(--success);
+            box-shadow:0 0 6px var(--success)"
+          title="Online"></div>
+      </div>
+    </header>
+
+    <!-- Contenitore viste -->
+    <div id="view-container">
+
+      <!-- ── VISTA ELENCO ──────────────────────────────── -->
+      <div class="view active" id="view-elenco">
+
+        <!-- Toolbar filtri -->
+        <div class="list-toolbar">
+          <div class="filter-chips">
+            <div class="chip type-macroprogetto" data-filter-tipo="macroprogetto">🏛️ Macro</div>
+            <div class="chip type-nota" data-filter-tipo="nota">📝 Note</div>
+            <div class="chip type-idea" data-filter-tipo="idea">💡 Idee</div>
+            <div class="chip type-progetto" data-filter-tipo="progetto">📁 Progetti</div>
+            <div class="chip type-task" data-filter-tipo="task">✅ Task</div>
+          </div>
+          <div class="toolbar-spacer"></div>
+          <select id="select-ordinamento" class="toolbar-select">
+            <option value="updatedAt_desc">Recenti prima</option>
+            <option value="updatedAt_asc">Meno recenti</option>
+            <option value="createdAt_desc">Creati di recente</option>
+            <option value="titolo_asc">A → Z</option>
+            <option value="titolo_desc">Z → A</option>
+            <option value="priorita_desc">Priorità alta</option>
+          </select>
+        </div>
+
+        <!-- Cards -->
+        <div class="card-grid" id="cards-container">
+          <!-- Popolato da JS -->
+        </div>
+      </div>
+
+      <!-- ── VISTA ALBERO ─────────────────────────────── -->
+      <div class="view" id="view-albero">
+        <div style="padding:14px 20px;border-bottom:1px solid var(--border);
+          display:flex;align-items:center;gap:10px;flex-shrink:0;
+          position:sticky;top:0;background:var(--bg);z-index:4">
+          <span style="font-size:.82rem;font-weight:700;color:var(--text-primary)">
+            🌳 Vista Albero
+          </span>
+          <span style="font-size:.72rem;color:var(--text-muted)">
+            Trascina gli elementi per riorganizzarli
+          </span>
+        </div>
+        <div id="tree-container" class="tree-container" style="padding:12px"></div>
+      </div>
+
+      <!-- ── DASHBOARD SCADENZE ─────────────────────────── -->
+      <div class="view" id="view-raccolte">
+        <div id="raccolte-container" style="height:100%;overflow:auto"></div>
+      </div>
+
+      <div class="view" id="view-statistiche">
+        <div id="statistiche-container" style="height:100%;overflow:auto"></div>
+      </div>
+
+      <div class="view" id="view-dashboard">
+        <div id="dashboard-container" style="height:100%;overflow:auto"></div>
+      </div>
+
+      <!-- ── VISTA TABELLA ──────────────────────────────── -->
+      <div class="view" id="view-tabella">
+        <div id="tabella-container" style="padding:16px;height:100%;overflow:auto"></div>
+      </div>
+
+      <!-- ── VISTA GRAFO ────────────────────────────────── -->
+      <div class="view" id="view-grafo">
+        <div id="cy-container">
+          <div id="cy"></div>
+
+          <!-- Toolbar grafo -->
+          <div class="graph-toolbar">
+            <button class="graph-btn" id="graph-zoom-in" title="Zoom in">＋</button>
+            <button class="graph-btn" id="graph-zoom-out" title="Zoom out">－</button>
+            <button class="graph-btn" id="graph-fit" title="Adatta schermo">⊡</button>
+            <button class="graph-btn" id="graph-layout" title="Ricalcola layout">⟳</button>
+            <button class="graph-btn" id="graph-focus-mode" title="Focus nodo">◎</button>
+          </div>
+
+          <!-- Pannello dettaglio nodo -->
+          <div class="node-detail-panel" id="node-detail-panel">
+            <!-- Popolato da JS -->
+          </div>
+
+          <!-- Legenda -->
+          <div class="graph-legend">
+            <div class="legend-item">
+              <div class="legend-dot" style="background:var(--type-nota);border-radius:2px"></div> Nota
+            </div>
+            <div class="legend-item">
+              <div class="legend-dot" style="background:var(--type-idea);clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%)"></div> Idea
+            </div>
+            <div class="legend-item">
+              <div class="legend-dot" style="background:var(--type-progetto);border-radius:3px"></div> Progetto
+            </div>
+            <div class="legend-item">
+              <div class="legend-dot" style="background:var(--type-task);border-radius:3px;border:1px dashed var(--type-task)"></div> Task
+            </div>
+            <div style="width:1px;background:var(--border);margin:0 4px"></div>
+            <div class="legend-item">
+              <div style="width:14px;height:14px;border-radius:50%;border:3px solid var(--accent-blue);background:transparent"></div> Radice
+            </div>
+            <div class="legend-item">
+              <div style="width:12px;height:2px;background:var(--accent-blue)"></div>
+              <span>Gerarchia</span>
+            </div>
+            <div class="legend-item">
+              <div style="width:12px;height:2px;background:#4A5278;border-top:2px dashed #4A5278"></div>
+              <span>Collegamento</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── VISTA CHAT ─────────────────────────────────── -->
+      <div class="view" id="view-chat">
+        <div class="chat-layout" style="height:100%">
+
+          <!-- Area chat principale -->
+          <div class="chat-main">
+
+            <!-- Header chat -->
+            <div style="padding:12px 20px;border-bottom:1px solid var(--border);
+              display:flex;align-items:center;gap:10px;flex-shrink:0">
+              <div id="provider-badge" class="provider-badge">
+                <div class="provider-dot provider-claude"></div>
+                <span class="provider-label">Claude</span>
+              </div>
+              <div class="toolbar-spacer"></div>
+              <button class="btn-icon" id="chat-toggle-context" title="Mostra/nascondi note">
+                📋
+              </button>
+              <button class="btn-icon" id="chat-clear" title="Cancella chat">
+                🗑️
+              </button>
+            </div>
+
+            <!-- Messaggi -->
+            <div id="chat-messages" class="chat-messages">
+              <!-- Popolato da JS -->
+            </div>
+
+            <!-- Toggle Appunti / Internet -->
+            <div style="padding:8px 20px 0;display:flex;gap:8px;flex-shrink:0">
+              <button id="chat-toggle-appunti" type="button" style="
+                display:flex;align-items:center;gap:5px;
+                padding:5px 12px;border-radius:99px;
+                border:1px solid var(--border);
+                background:var(--accent-blue);color:#fff;font-weight:700;
+                font-family:var(--font-ui);font-size:.72rem;cursor:pointer;
+                transition:all var(--transition)
+              ">
+                📖 Appunti
+              </button>
+              <button id="chat-toggle-internet" type="button" style="
+                display:flex;align-items:center;gap:5px;
+                padding:5px 12px;border-radius:99px;
+                border:1px solid var(--border);
+                background:var(--surface-3);color:var(--text-muted);font-weight:500;
+                font-family:var(--font-ui);font-size:.72rem;cursor:pointer;
+                transition:all var(--transition)
+              ">
+                🧠 Conoscenza AI
+              </button>
+              <div style="margin-left:auto;font-size:.65rem;color:var(--text-muted);
+                display:flex;align-items:center">
+                📖 = usa i tuoi appunti &nbsp;·&nbsp; 🧠 = anche la conoscenza dell’AI (non cerca sul web)
+              </div>
+            </div>
+
+            <!-- Quick actions -->
+            <div class="chat-quick-actions">
+              <button class="quick-action-btn" data-prompt="Riassumi tutti i miei appunti">
+                📋 Riassumi tutto
+              </button>
+              <button class="quick-action-btn" data-prompt="Quali idee sono correlate tra loro?">
+                🔗 Connetti idee
+              </button>
+              <button class="quick-action-btn" data-prompt="Suggerisci nuove idee basandoti sui miei appunti">
+                💡 Genera idee
+              </button>
+              <button class="quick-action-btn" data-prompt="Quali task ho in sospeso?">
+                ✅ Task in sospeso
+              </button>
+            </div>
+
+            <!-- Input -->
+            <div class="chat-input-area">
+              <div class="chat-input-wrap">
+                <textarea id="chat-input" rows="1"
+                  placeholder="Chiedi qualcosa sui tuoi appunti…"></textarea>
+                <button class="chat-send-btn" id="chat-send" aria-label="Invia">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="22" y1="2" x2="11" y2="13"/>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pannello contesto note -->
+          <div class="chat-context-panel hidden">
+            <div class="context-panel-header">📋 Contesto note</div>
+            <div id="context-list">
+              <!-- Popolato da JS -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ── VISTA IMPOSTAZIONI ─────────────────────────── -->
+      <div class="view" id="view-impostazioni">
+        <!-- Popolato da JS -->
+      </div>
+
+    </div><!-- /view-container -->
+  </main>
+</div><!-- /app -->
+
+<!-- ── SIDEBAR OVERLAY (mobile) ───────────────────────────── -->
+<div class="sidebar-overlay"></div>
+
+<!-- ══════════════════════════════════════════════════════════
+     BOTTOM NAVIGATION (mobile)
+══════════════════════════════════════════════════════════ -->
+<nav id="bottom-nav">
+  <div class="bottom-nav-inner">
+
+    <button class="bnav-item active" data-bnav="dashboard">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="17" rx="2"/>
+        <line x1="3" y1="10" x2="21" y2="10"/>
+        <line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/>
+      </svg>
+      Scadenze
+    </button>
+
+    <button class="bnav-item" data-bnav="elenco">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="8" y1="6" x2="21" y2="6"/>
+        <line x1="8" y1="12" x2="21" y2="12"/>
+        <line x1="8" y1="18" x2="21" y2="18"/>
+        <line x1="3" y1="6" x2="3.01" y2="6"/>
+        <line x1="3" y1="12" x2="3.01" y2="12"/>
+        <line x1="3" y1="18" x2="3.01" y2="18"/>
+      </svg>
+      Lista
+    </button>
+
+    <button class="bnav-item" data-bnav="grafo">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="18" cy="5" r="3"/>
+        <circle cx="6" cy="12" r="3"/>
+        <circle cx="18" cy="19" r="3"/>
+        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+      </svg>
+      Grafo
+    </button>
+
+    <!-- FAB centrale -->
+    <button class="bnav-fab" data-bnav="crea" aria-label="Crea elemento">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+    </button>
+
+    <button class="bnav-item" data-bnav="chat">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+      AI
+    </button>
+
+    <button class="bnav-item" data-bnav="impostazioni">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+      Config
+    </button>
+
+  </div>
+</nav>
+
+<!-- ══════════════════════════════════════════════════════════
+     MODALS
+══════════════════════════════════════════════════════════ -->
+
+<!-- Modal Selezione Tipo (FAB / sidebar) -->
+<div class="modal-overlay" id="modal-tipo">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header">
+      <span class="modal-title">Cosa vuoi creare?</span>
+      <button class="btn-icon modal-close">✕</button>
+    </div>
+    <div class="modal-body" id="modal-tipo-body"><!-- Popolato da JS --></div>
+  </div>
+</div>
+
+<!-- Modal Form Crea/Modifica -->
+<div class="modal-overlay" id="modal-form">
+  <div class="modal">
+    <div class="modal-header">
+      <button class="btn-icon modal-close" style="margin-right:4px">←</button>
+      <span class="modal-title" id="modal-form-title">Nuovo elemento</span>
+    </div>
+    <div class="modal-body" id="modal-form-body">
+      <!-- Popolato da JS -->
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary modal-close">Annulla</button>
+      <button class="btn btn-primary" id="btn-salva-form">
+        💾 Salva
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Dettaglio Elemento -->
+<div class="modal-overlay" id="modal-dettaglio">
+  <div class="modal" style="max-width:800px">
+    <div class="modal-header" style="padding:12px 16px">
+      <button class="btn-icon modal-close">←</button>
+      <div class="toolbar-spacer"></div>
+    </div>
+    <div class="modal-body" id="modal-dettaglio-body" style="padding:0">
+      <!-- Popolato da JS -->
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox immagini -->
+<div class="lightbox" id="lightbox">
+  <button class="lightbox-close">✕</button>
+  <img src="" alt="Immagine a schermo intero">
+</div>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<!-- Indicatore online/offline -->
+<script>
+  window.addEventListener('online',  () => {
+    const dot = document.getElementById('online-indicator');
+    if (dot) { dot.style.background = 'var(--success)'; dot.style.boxShadow = '0 0 6px var(--success)'; dot.title = 'Online'; }
+  });
+  window.addEventListener('offline', () => {
+    const dot = document.getElementById('online-indicator');
+    if (dot) { dot.style.background = 'var(--danger)'; dot.style.boxShadow = '0 0 6px var(--danger)'; dot.title = 'Offline'; }
+  });
+  if (!navigator.onLine) {
+    const dot = document.getElementById('online-indicator');
+    if (dot) { dot.style.background = 'var(--danger)'; dot.style.boxShadow = '0 0 6px var(--danger)'; dot.title = 'Offline'; }
+  }
+</script>
+
+<!-- Librerie esterne -->
+<script src="https://unpkg.com/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+  // Configura marked
+  if (window.marked) {
+    window.marked.setOptions({
+      breaks: true,
+      gfm: true,
+    });
+  }
+</script>
+
+<!-- ══════════════════════════════════════════════════════════
+     SCHERMATA RECOVERY — si attiva se i moduli ES falliscono
+     Script NON-MODULE: funziona anche quando ui.js non carica
+══════════════════════════════════════════════════════════ -->
+<div id="recovery-screen">
+  <div class="rec-icon">🦊⚠️</div>
+  <div class="rec-title">Aggiornamento in corso…</div>
+  <div class="rec-sub">
+    Groviglio sta applicando un aggiornamento e ha bisogno di ricaricarsi.
+    <strong style="color:#EEF2FF">I tuoi dati sono al sicuro</strong> — si trovano
+    ancora nel database locale del browser.
+  </div>
+
+  <div class="rec-box">
+    <div class="rec-box-title">📋 Situazione attuale</div>
+    <div class="rec-status" id="rec-status-text">Analisi in corso…</div>
+    <div id="rec-data-info" style="font-size:.75rem;color:#94A3B8;margin-bottom:14px;display:none">
+      <span id="rec-elementi-count"></span> elementi trovati nel database
+    </div>
+
+    <!-- ⭐ Soluzione più rapida: hard reload -->
+    <button class="rec-btn" id="rec-btn-hardreload" style="
+      background:linear-gradient(135deg,#F5B923,#F76707);color:#171A21;
+      border:none;margin-bottom:4px">
+      ⚡ Ricarica completa (CTRL+SHIFT+R)
+    </button>
+    <div style="font-size:.65rem;color:#6272A4;margin-bottom:10px;text-align:center">
+      👆 Prova prima questo — bypassa completamente la cache
+    </div>
+
+    <!-- Step 1: salva i dati prima -->
+    <button class="rec-btn rec-btn-safe" id="rec-btn-export">
+      💾 Esporta tutti i dati prima
+    </button>
+
+    <!-- Step 2: aggiorna -->
+    <button class="rec-btn rec-btn-primary" id="rec-btn-fix">
+      🔄 Pulisci cache SW e ricarica
+    </button>
+
+    <button class="rec-btn rec-btn-secondary" id="rec-btn-force">
+      🔁 Semplice reload
+    </button>
+
+    <!-- Istruzioni Edge -->
+    <div id="rec-edge-note" style="
+      display:none;margin-top:10px;background:#1E2235;
+      border:1px solid #F5B923;border-radius:8px;
+      padding:10px 12px;font-size:.72rem;color:#8892B0;line-height:1.6">
+      <div style="color:#8BE9FD;font-weight:700;margin-bottom:4px">
+        🛡️ Edge / Firefox: Tracking Prevention
+      </div>
+      Il browser sta bloccando l'accesso alla cache.<br>
+      <strong style="color:#EEF2FF">Soluzione:</strong>
+      Edge → Impostazioni → Privacy → Prevenzione rilevamento
+      → Aggiungi eccezione per <code style="color:#F1FA8C">Alby210AMRG.github.io</code>
+    </div>
+  </div>
+
+  <div class="rec-note">
+    ⚠️ "Pulisci cache SW" rimuove solo la cache tecnica,
+    <strong style="color:#EEF2FF">non cancella i tuoi dati</strong>.
+    Se vuoi sicurezza al 100%, esporta prima.
+  </div>
+</div>
+
+<script>
+/* ── Recovery script: plain JS, nessuna dipendenza da moduli ES ── */
+(function() {
+  'use strict';
+
+  var TIMEOUT_MS = 6000; // attendi 6s prima di mostrare recovery
+  var _timer = null;
+  var _haErrore = false;
+
+  /* Intercetta errori di import ES modules */
+  window.addEventListener('error', function(e) {
+    var msg = e.message || '';
+    // Errori tipici di import rotto
+    if (
+      msg.includes('does not provide an export') ||
+      msg.includes('Failed to fetch dynamically imported') ||
+      msg.includes('Cannot find module') ||
+      msg.includes('SyntaxError') && e.filename && e.filename.includes('.js')
+    ) {
+      _haErrore = true;
+      clearTimeout(_timer);
+      setTimeout(mostraRecovery, 300);
+    }
+  }, true);
+
+  /* Se dopo TIMEOUT l'app non è partita, mostra recovery */
+  window.addEventListener('load', function() {
+    _timer = setTimeout(function() {
+      if (!window.__GROVIGLIO_READY__) {
+        mostraRecovery();
+      }
+    }, TIMEOUT_MS);
+  });
+
+  function mostraRecovery() {
+    var screen = document.getElementById('recovery-screen');
+    var statusEl = document.getElementById('rec-status-text');
+    var splash = document.getElementById('splash');
+
+    if (!screen) return;
+    if (splash) splash.style.display = 'none';
+
+    screen.classList.add('visible');
+
+    // Leggi dati da IndexedDB per mostrare il conteggio
+    leggiConteggioElementi(function(count) {
+      var infoEl = document.getElementById('rec-data-info');
+      var countEl = document.getElementById('rec-elementi-count');
+      if (count !== null && infoEl && countEl) {
+        countEl.textContent = count;
+        infoEl.style.display = '';
+      }
+    });
+
+    if (statusEl) {
+      statusEl.textContent = _haErrore
+        ? '❌ Errore modulo JS rilevato — la cache contiene una versione obsoleta.'
+        : '⏳ L\'app non ha completato l\'avvio nel tempo previsto.';
+    }
+
+    // Rileva Tracking Prevention (Edge/Firefox blocca localStorage)
+    try {
+      localStorage.setItem('_tp','1'); localStorage.removeItem('_tp');
+    } catch(e) {
+      var n = document.getElementById('rec-edge-note');
+      if (n) n.style.display = '';
+    }
+
+    /* Wiring bottoni */
+    document.getElementById('rec-btn-hardreload')
+      ?.addEventListener('click', function() { window.location.reload(true); });
+
+    document.getElementById('rec-btn-export')
+      ?.addEventListener('click', esportaDatiEmergenza);
+
+    document.getElementById('rec-btn-fix')
+      ?.addEventListener('click', function() { applicaFix(true); });
+
+    document.getElementById('rec-btn-force')
+      ?.addEventListener('click', function() { applicaFix(false); });
+  }
+
+  /* ── Pulisce SW e ricarica ── */
+  async function applicaFix(pulisciSW) {
+    var btn = document.getElementById('rec-btn-fix');
+    if (btn) { btn.textContent = '⏳ Pulizia…'; btn.disabled = true; }
+
+    try {
+      if (pulisciSW && 'serviceWorker' in navigator) {
+        var regs = await navigator.serviceWorker.getRegistrations();
+        for (var reg of regs) { try { await reg.unregister(); } catch(e){} }
+        try {
+          var keys = await caches.keys();
+          await Promise.all(keys.map(function(k){ return caches.delete(k); }));
+        } catch(ce) {
+          // Tracking Prevention blocca Cache API — mostra istruzione Edge
+          var n = document.getElementById('rec-edge-note');
+          if (n) n.style.display = '';
+          console.warn('[Recovery] Cache API bloccata:', ce);
+        }
+      }
+    } catch(e) { console.warn('[Recovery]', e); }
+
+    window.location.reload(true);
+  }
+
+  /* ── Esporta dati da IndexedDB senza moduli ES ── */
+  function esportaDatiEmergenza() {
+    var btn = document.getElementById('rec-btn-export');
+    if (btn) { btn.textContent = '⏳ Lettura dati…'; btn.disabled = true; }
+
+    var req = indexedDB.open('GroviglioDB');
+
+    req.onsuccess = function(e) {
+      var db = e.target.result;
+      var stores = ['elementi', 'impostazioni', 'chat'];
+      var dati = { version: 'emergency-export', exportedAt: new Date().toISOString() };
+      var pending = stores.length;
+
+      stores.forEach(function(store) {
+        try {
+          var tx = db.transaction(store, 'readonly');
+          var reqAll = tx.objectStore(store).getAll();
+          reqAll.onsuccess = function(ev) {
+            dati[store] = ev.target.result || [];
+            // Rimuovi API keys per sicurezza
+            if (store === 'impostazioni') {
+              dati[store] = dati[store].filter(function(r) {
+                return !(/^apiKey/.test(r.chiave) || r.chiave === 'localeUrl' || r.chiave === 'anytypeUrl' || r.chiave === 'localeModello' || String(r.chiave).indexOf('modelliCache_') === 0);
+              });
+            }
+            pending--;
+            if (pending === 0) scaricaJSON(dati);
+          };
+          reqAll.onerror = function() {
+            dati[store] = [];
+            pending--;
+            if (pending === 0) scaricaJSON(dati);
+          };
+        } catch(err) {
+          dati[store] = [];
+          pending--;
+          if (pending === 0) scaricaJSON(dati);
+        }
+      });
+    };
+
+    req.onerror = function() {
+      alert('⚠️ Impossibile leggere il database. Prova ad aprire l\'app con CTRL+F5 e fai il backup dalle Impostazioni.');
+      if (btn) { btn.textContent = '💾 Esporta tutti i dati'; btn.disabled = false; }
+    };
+  }
+
+  function scaricaJSON(dati) {
+    try {
+      var json = JSON.stringify(dati, null, 2);
+      var blob = new Blob([json], { type: 'application/json' });
+      var url  = URL.createObjectURL(blob);
+      var data = new Date().toISOString().split('T')[0];
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'groviglio_emergency_backup_' + data + '.json';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 5000);
+
+      var btn = document.getElementById('rec-btn-export');
+      if (btn) {
+        btn.textContent = '✅ Dati esportati — ora puoi aggiornare';
+        btn.style.background = 'rgba(54,211,153,.25)';
+      }
+    } catch(err) {
+      alert('Errore download: ' + err.message);
+    }
+  }
+
+  /* ── Conta elementi in IndexedDB ── */
+  function leggiConteggioElementi(callback) {
+    try {
+      var req = indexedDB.open('GroviglioDB');
+      req.onsuccess = function(e) {
+        try {
+          var db = e.target.result;
+          var tx = db.transaction('elementi', 'readonly');
+          var r2 = tx.objectStore('elementi').count();
+          r2.onsuccess = function() { callback(r2.result); };
+          r2.onerror   = function() { callback(null); };
+        } catch(err) { callback(null); }
+      };
+      req.onerror = function() { callback(null); };
+    } catch(err) { callback(null); }
+  }
+
+})();
+</script>
+
+<!-- App (ES Modules) -->
+<script type="module" src="/groviglio/js/app.js"></script>
+
+</body>
+</html>

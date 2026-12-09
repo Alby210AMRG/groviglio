@@ -1,0 +1,385 @@
+# 📋 Changelog Groviglio
+
+Tutte le modifiche rilevanti vengono documentate qui.  
+Formato: `[versione] – data – descrizione`
+
+---
+
+## 0.027
+- Sincronizzazione Firebase: la configurazione del progetto (firebaseConfig) si incolla nelle Impostazioni e resta solo sul dispositivo; rimossa dal codice. Dopo l'aggiornamento serve ripetere l'accesso
+
+## 0.026
+- Sincronizzazione tra dispositivi con Firebase (Impostazioni › Backup e dati): accesso email/password, sincronizzazione automatica e manuale, vince la modifica più recente, cancellazioni propagate
+- Si sincronizzano ticket, appunti, progetti, raccolte e link tracking; restano locali Storico, chat e chiavi API
+- Dashboard: dimensione del Live su Firebase
+
+## 0.025
+- Statistiche: tempi di chiusura calcolati solo su date attendibili (chiusura in Groviglio o ultima voce del diario); andamento mensile corretto; la reimportazione da Anytype ricalcola le date di creazione
+- Raccolte: nuova colonna "Ultima modifica"; l'ordinamento per colonna viene ricordato
+- Tracking: link per vettore (Impostazioni › Link tracking) con numero cliccabile e pulsante "Apri tracking" nel ticket
+- Rimossi i campi tecnici di Anytype (ID esadecimali, Source object, Import type) e non più importati
+- Impostazioni: export/import cifrato (AES-256) di chiavi API e impostazioni locali; layout di "Dimensione dei dati" sistemato
+
+## 0.024
+- Nuova pagina Statistiche ticket (aperti/chiusi, tempo medio e mediana di chiusura, andamento mensile, età dei ticket aperti, distribuzione per campo)
+- Ticket: data di chiusura registrata, campo "Assegnato a", immagini (compresse in WebP, anche incollando screenshot)
+- Eliminando una voce di un campo (es. Tipo) si sceglie dove spostare i ticket che la usano
+- Raccolte: "Elimina filtrati" con conferma; Storico: eliminazione definitiva
+- L'import da Anytype non ricrea nel Live i ticket già archiviati e non cambia più la data di ultima modifica
+- Compressione immagini migliorata (WebP, lato lungo 1600 px, sfondo bianco sui PNG trasparenti)
+- Nuovo ticket: niente assistente AI finché non è creato; correzioni layout in Impostazioni e nella finestra ticket
+
+## 0.023
+- Storico locale (Impostazioni › Backup e dati): archivia i ticket chiusi non modificati da più di N giorni (standard 180), con anteprima, verifica e file di sicurezza; ricerca e "Riporta nel Live"
+- Dashboard: riquadro Dati con peso del Live, dello Storico, spazio su Firebase (in arrivo) e avvisi
+- Lo Storico resta solo su questo dispositivo (non incluso nell'export JSON)
+
+## 0.022
+- Assistente AI nel dettaglio di Note, Idee, Task, Progetti e Macroprogetti: vede solo l'elemento (progetto: tutto il progetto; macroprogetto: tutto l'albero)
+- Etichette colorate: tavolozza di 8 colori al posto del cambio a rotazione (⚙️ Campi › clic sul pallino)
+
+## 0.021
+- Raccolte: vista Kanban (colonne per Stato o altro campo a scelta singola), drag & drop delle schede
+- Elenco raggruppato per tipo, con sezioni comprimibili e contatori
+- "Nuovo elemento": scelta in due sezioni (Ticket per raccolta / Appunti e progetti), senza tagli
+- Mappa collegamenti: regioni colorate per tipo, hub più grandi, collegamenti curvi
+- Assistente AI del ticket: il testo resta dentro il box
+- Tolti dal menu i filtri per tipo (restano i filtri dentro l'Elenco)
+
+## 0.020
+- Ticket: assistente AI sul singolo ticket (riassumi, prossimo passo, bozza messaggio, domande libere; risposta copiabile o aggiungibile al diario)
+- Chat AI: "Generale" rinominato "Conoscenza AI" (non cerca sul web)
+- Raccolte: la barra di scorrimento verticale segue la pagina
+- Menu ridotto: l'hamburger ora chiude davvero il menu anche col mouse sopra
+
+## 0.019
+- Menu laterale: si riduce alle sole icone (con descrizione al passaggio del mouse, si apre sopra al contenuto); l'icona hamburger è ora nel menu
+- Raccolte: la tabella ticket usa tutta l'altezza, la barra verticale è in fondo alla pagina
+- Font base più equilibrato (16px) e scritte piccole ingrandite, Impostazioni comprese
+- Dashboard: filtro "Ticket" separato da "Task"
+
+## 0.018
+- Menu a sinistra diviso per aree (Oggi, Ticket, Appunti e progetti, Assistente) con icone nuove e distinte
+- Tasto per mostrare/nascondere il menu (anche su PC, ricordato)
+- Font Inter incluso nell'app (funziona offline) e dimensione predefinita più grande
+- Ricerca in alto a sinistra: risultati su tutto, ticket compresi, da qualsiasi vista
+- Box delle Impostazioni meno tondeggianti
+
+## [0.017] – 2026-12-07
+
+### ✨ Novità
+- **Raccolte: colonne ridimensionabili** trascinando il bordo dell'intestazione (doppio clic = larghezza standard); le larghezze restano salvate per ogni raccolta.
+- **Scorrimento orizzontale in alto e in basso** della tabella (sincronizzati), intestazione fissa e colonne “spunta + titolo” bloccate a sinistra: la tabella scorre dentro la pagina e la barra in basso è sempre raggiungibile.
+- **Campo “Stato”** nelle raccolte da ticket (Aperto, In lavorazione, StandBy, In attesa cliente): per filtrare e ordinare. La chiusura resta la spunta “Completato”. Aggiunto da solo alle raccolte esistenti, dopo Priorità.
+- **⚙️ Campi → cambio del tipo di un campo** (es. Etichette → Testo, Selezione → Etichette, Testo → Data…), con conversione dei valori già inseriti e conferma.
+- **Impostazioni → Backup & Dati → Dimensione dei dati**: peso di ticket (aperti/chiusi), diario, appunti, immagini, chat e impostazioni, spazio usato dal browser e quanti ticket chiusi sono candidati allo storico (oltre 90 giorni / oltre 1 anno). Serve a pianificare Firebase e l'archiviazione.
+
+## [0.016] – 2026-12-07
+
+### 🐛 Fix
+- **Ticket chiusi/aperti sbagliati dopo l'import**: non si indovina più dal nome. Nella finestra di import scegli tu la casella che significa “chiuso” (es. “OK?”), con il conteggio in diretta; la scelta viene ricordata.
+- **Priorità doppie** (Low/Medium/High/Now accanto a Bassa/Media/Alta): ora c'è un solo elenco (Bassa, Media, Alta, Urgente). Vale per i prossimi import e per i dati già presenti (si uniscono da soli aprendo Raccolte).
+
+### ✨ Novità
+- **Import che aggiorna**: i ticket già presenti (stesso id di Anytype) vengono sovrascritti con i dati di Anytype, diario compreso; quelli creati solo in Groviglio non vengono toccati. Il riepilogo dice quanti sono nuovi e quanti aggiornati.
+- Scheda ticket più grande (3 colonne di campi), campi di testo e diario che crescono in altezza col contenuto.
+- Eliminare una voce del diario ora chiede conferma.
+
+## [0.015] – 2026-12-07
+
+### ✨ Novità
+- **Raccolte → ☰ Colonne**: le colonne si possono ordinare con le frecce ▲▼ oltre ad accenderle/spegnerle; la scelta si salva da sola per ogni raccolta. I campi creati da un import compaiono subito come colonne.
+- Import Anytype: lo spazio da esportare si sceglie **per nome** (es. “Porrini”) invece che per numero.
+
+### 🐛 Fix
+- Script Anytype: la lettura dell'elenco prosegue finché trova oggetti nuovi, senza dipendere dai flag di paginazione (l'export poteva fermarsi prima), e scrive quanti oggetti ha trovato.
+
+## [0.014] – 2026-12-07
+
+### ✨ Novità
+- Import Anytype: campo **“Importa solo gli oggetti che contengono questo testo”** (cerca in titolo, valori delle proprietà e corpo) e conteggio in diretta di quanti oggetti verranno importati, quanti aperti e quanti chiusi.
+- Il tipo “task” di Anytype viene proposto di default verso la prima Raccolta.
+
+## [0.013] – 2026-12-07
+
+### ✨ Novità
+- **Import Anytype da file con l'API v2**: le chiavi create da Anytype sono sempre limitate agli spazi scelti e l'API v1 le rifiuta (“v1_not_available_for_scoped_keys”). Lo script ora usa la v2 (`/v2/spaces/…`) e l'import accetta sia il formato v1 sia quello v2 (proprietà come elenco o come mappa chiave→valore, corpo in Markdown). Il collegamento diretto resta sulla v1 e, con una chiave limitata, rimanda all'import da file.
+
+## [0.012] – 2026-12-07
+
+### 🐛 Fix
+- Import Anytype: una chiave API **limitata a uno spazio** viene rifiutata dall'API v1 (“v1_not_available_for_scoped_keys”). Ora Groviglio lo riconosce e spiega di creare una chiave con accesso a tutti gli spazi.
+- Script PowerShell racchiuso in un blocco `try/catch`: se c'è un errore si ferma, lo mostra in chiaro e **non crea più un file vuoto**.
+
+## [0.011] – 2026-12-07
+
+### 🐛 Fix
+- Import Anytype da file: lo script ora gestisce anche le risposte dell'API in cui l'oggetto non è avvolto in `object` (prima il file poteva contenere solo voci vuote → “Il file non contiene oggetti”). L'import accetta più varianti di formato e, se il file è inutilizzabile, dice quante voci contiene e quali campi hanno.
+
+## [0.010] – 2026-12-07
+
+### 🐛 Fix
+- **Banner “Aggiornamento disponibile” che ricompariva anche con l'ultima versione**: ora il banner compare solo se la versione online è diversa da quella installata (un service worker in attesa non basta più). Il messaggio indica le due versioni e il motivo è scritto nel Log eventi.
+- Script di import Anytype: aggiunta una riga vuota finale perché PowerShell esegua subito il blocco incollato; spiegato cosa fare se resta il prompt `>>`.
+
+### ✏️ Modifiche
+- Logo, nome e sottotitolo in alto a sinistra più grandi.
+- Il testo di `version.json` ora descrive davvero ogni rilascio.
+
+## [0.009] – 2026-12-07
+
+### ✨ Novità
+- **Import Anytype da file** (alternativa al collegamento diretto, che il browser o Anytype possono bloccare): Groviglio prepara uno script PowerShell con la tua chiave, lo incolli in PowerShell sul PC e ottieni `anytype-export.json` sul Desktop, che poi scegli nella finestra di import. Stessa mappatura di campi e diario, stessa protezione dai doppioni.
+
+## [0.008] – 2026-12-07
+
+### 🐛 Fix
+- **Import Anytype (errore 503 “Offline – risorsa non disponibile”)**: il service worker intercettava anche le chiamate verso altri siti e, quando fallivano, rispondeva lui con un finto 503. Ora lascia passare direttamente tutto ciò che non è di Groviglio (Anytype, Ollama/LM Studio locale, API Claude/Gemini/OpenAI/Groq) e le richieste non GET. Riguarda anche Groq e Ollama, che potevano essere colpiti dallo stesso problema.
+
+### ✏️ Modifiche
+- Sottotitolo cambiato da “Appunti a Grafo” a **“Il tuo secondo cervello”**.
+
+## [0.007] – 2026-12-07
+
+### 🐛 Fix
+- Import Anytype: se l'API risponde con errore (es. 503) provo automaticamente le versioni precedenti dell'API e nel messaggio mostro quale chiamata è fallita e cosa ha risposto Anytype.
+
+## [0.006] – 2026-12-07
+
+### ✨ Novità
+- **Import da Anytype** tramite la sua API locale (Impostazioni → Backup & Dati e pulsante “⬇️ Anytype” in Raccolte). Scegli lo spazio e dove mettere ogni tipo di oggetto (Note, Idee, Progetti, Task o una Raccolta).
+- Le proprietà di Anytype diventano campi della raccolta (creati se mancano, con le voci colorate); le righe “gg/mm/aaaa - testo” diventano voci del diario.
+- Import idempotente: ogni elemento tiene l'id di Anytype, rilanciarlo non crea doppioni.
+- Indirizzo e chiave API di Anytype restano su questo dispositivo (non entrano nel backup).
+
+### 🐛 Fix
+- **I ticket delle Raccolte non venivano inclusi nell'export/backup JSON** (introdotto nella 0.004): ora ci sono.
+
+## [0.005] – 2026-12-07
+
+### 🔧 Modifiche
+- Menu: **Raccolte** ora si trova subito sotto Dashboard.
+
+## [0.004] – 2026-12-07
+
+### ✨ Novità
+- **Raccolte**: nuova voce di menu con elenchi di ticket a tabella e campi personalizzati (testo, testo lungo, data, selezione colorata, etichette multiple, casella, link).
+- Schede **Aperti / Completati / Tutti**, ricerca, ordinamento cliccando le intestazioni, colonne a scelta, modifica diretta nelle celle (le voci nuove si creano scrivendo).
+- Scheda ticket con **diario datato** e pulsante "+ aggiornamento".
+- Gestione di campi e raccolte (aggiungi, rinomina, elimina, colori delle voci). Modello iniziale "Ticket" (Tipo, Priorità, Sito, Ingaggio, Persona, Vettore, Tracking, Entro il, Descrizione).
+- La **Dashboard** include i ticket aperti: il campo "Entro il" ne determina la scadenza.
+- I ticket non compaiono in Elenco, Grafo, Albero e Tabella.
+
+## [0.003] – 2026-12-07
+
+### 🐛 Fix
+- **Banner di aggiornamento che tornava dopo "Aggiorna"**: il service worker scaricava i file nuovi passando dalla cache del browser, che per GitHub Pages può restare vecchia fino a 10 minuti. La nuova versione conteneva quindi codice della precedente e la versione non cambiava. Ora il download salta quella cache.
+- Il pulsante "Aggiorna" aspetta fino a 8 secondi che il nuovo service worker sia pronto prima di ricaricare.
+
+### ✨ Novità
+- Versione dell'app visibile in alto a destra.
+
+---
+
+## [0.002] – 2026-12-07
+
+### ✨ Nuove funzionalità
+- **Dashboard scadenze**, ora schermata iniziale: blocchi Scaduti, Oggi, Prossimi 7 giorni, Più avanti e Task senza data. Un clic sul blocco mostra l'elenco, un clic su una riga apre l'elemento. Filtri per tipo (task, progetti, macroprogetti, note, idee).
+- Gli elementi completati non compaiono; i blocchi Scaduti e Oggi hanno l'alone pulsante quando contengono qualcosa.
+- Su telefono la prima voce della barra in basso è "Scadenze".
+
+---
+
+## [0.001] – 2026-12-07
+
+Da questa versione la numerazione riparte da 0.001 e sale di 1 a ogni rilascio (0.002, 0.003...). Il banner di aggiornamento compare quando la versione online è diversa da quella installata.
+
+### 🐛 Fix
+- Schede dell'elenco: tolta la barra colorata laterale.
+- Impostazioni: righe con chiave, modello e pulsanti ora su due livelli, senza colonne strette.
+
+### Contiene anche il lavoro della ex 1.3.0
+
+
+### ✨ Nuove funzionalità
+- **Tema Bee** (chiaro e scuro) al posto di Dark/Light/Dracula: accento giallo, testo scuro sul giallo. Chi aveva Dracula passa al tema scuro.
+- **Groq (gratis)** come nuovo provider AI.
+- **AI locale** (Ollama / LM Studio): solo sul dispositivo dove gira, indirizzo non incluso nel backup.
+- **Aggiorna modelli**: ogni provider chiede l'elenco dei modelli disponibili con la tua chiave e lo ricorda anche offline.
+- **Test connessione** per ogni provider, con il modello in uso.
+- Modelli predefiniti aggiornati: Claude Sonnet 5.5, Gemini 3.6 Flash, ChatGPT gpt-6-luna, Groq llama-3.3-70b-versatile.
+- Help: spiegazione di Groq e Ollama.
+
+### 🐛 Fix
+- Barra laterale: i pulsanti "Filtra per tipo" risultavano tutti evidenziati insieme.
+
+### 🔧 Tecnico
+- Nuovo `js/providers.js`: registro unico dei provider (chiamate, modelli, test).
+- Grafo: colori letti dal tema e ricolorati al cambio tema.
+- `tools/precheck.mjs`: controllo prima del rilascio (sintassi, import/export, versioni allineate, asset del service worker).
+- Le chiavi API, l'indirizzo locale e gli elenchi modelli non vengono mai esportati.
+
+---
+
+## [1.0.2] – 2025-01-03
+
+### 🐛 Fix
+- **Aggiornamento automatico senza consenso**: il SW chiamava `skipWaiting()` all'install e `controllerchange` ricaricava la pagina automaticamente. Ora il nuovo SW resta in stato "waiting" finché l'utente preme "Aggiorna" nel banner.
+- **CSS mobile**: fix chip filtri che traboccavano, backup banner riposizionato, spaziature touch ottimizzate, safe area iPhone corretta.
+
+### ✨ Nuove funzionalità
+- **Log eventi** (250 voci): traccia tutte le azioni dell'app in Impostazioni
+- **Ultime 10 modifiche**: accesso rapido agli elementi recentemente modificati
+- **logger.js**: nuovo modulo dedicato a log e storia modifiche
+
+### 🔧 Tecnico
+- `sw.js`: rimosso `skipWaiting()` da install; aggiunto solo su messaggio esplicito `SKIP_WAITING`
+- `app.js`: rimosso listener `controllerchange` con auto-reload
+- `updater.js`: aggiornamento corretto — banner → utente clicca → SW aggiornato → reload
+- `ui.js`: integrato `logModifica()` su crea/modifica/elimina
+
+---
+
+## [1.0.1] – 2025-01-02
+
+### 🐛 Fix
+- Primo tentativo fix CSS mobile (incompleto — risolto in 1.0.2)
+
+---
+
+## [1.0.0] – 2025-01-01
+
+### 🎉 Prima versione beta
+
+- PWA offline-first installabile su Android/iOS/PC
+- Vista Elenco con filtri per tipo, priorità, tag
+- Vista Grafo con Cytoscape.js (hover, focus mode, pannello nodo)
+- Modal Crea/Modifica con editor Markdown, tag, priorità, immagini, collegamenti
+- Chat AI multi-provider: Claude, Gemini, ChatGPT (API key utente)
+- IndexedDB: CRUD completo, ricerca, filtri
+- Export/Import JSON con merge intelligente
+- Backup automatico con notifica banner
+- Controllo aggiornamenti da GitHub via version.json
+- 3 temi: Dark (default), Light, Dracula
+- Font size 1X / 2X
+- Service Worker Cache-First
+- Deploy automatico su GitHub Pages via Actions
+
+---
+
+## Template per prossime versioni
+
+```
+## [X.Y.Z] – YYYY-MM-DD
+
+### 🐛 Fix
+-
+
+### ✨ Nuove funzionalità
+-
+
+### 🔧 Tecnico
+-
+
+### ⚠️ Breaking changes
+-
+```
+
+---
+
+## [1.0.3] – 2025-01-04
+
+### 🐛 Fix
+- **Gemini**: aggiornato modello da `gemini-2.0-flash-exp` (deprecato) a `gemini-2.5-flash`
+- **stato "null"**: il campo stato veniva salvato come stringa `"null"` invece di `null` per le Note
+
+### ✨ Nuove funzionalità
+- **Test connessione AI**: pulsante "🔌 Testa connessioni" nelle Impostazioni → verifica Claude, Gemini, ChatGPT con risposta in tempo reale
+- Salvataggio automatico delle chiavi prima del test
+
+### 🔧 Tecnico
+- `js/ai.js`: modello Gemini aggiornato + funzioni `testaConnessioni()`, `_testaClaude()`, `_testaGemini()`, `_testaChatGPT()`
+- `js/ui.js`: integrato pulsante test con spinner e risultati colorati; fix salvataggio stato
+
+---
+
+## [1.0.4] – 2025-01-05
+
+### 🐛 Fix
+- **Gemini**: modello aggiornato a `gemini-2.0-flash` (GA, disponibile a tutti)
+- **Errori AI**: ora tracciati nel log eventi con tipo `errore`
+
+### ✨ Nuove funzionalità
+- **Banner aggiornamento live**: usa Page Visibility API + evento `online` → il banner appare anche senza riavviare l'app, con minimo 5 min tra un check e l'altro
+- **Log eventi compatto**: tabella densa con icona, tipo colorato, messaggio, timestamp
+- **Copia log**: pulsante "📋 Copia tutto" copia il log come testo negli appunti
+- **Ultime modifiche a 250**: da 10 a 250, con badge colorati NUOVO/MOD/ELIMINATO
+- **Toolbar Markdown**: 11 bottoni (Grassetto, Corsivo, H1, H2, Lista, Lista num., Checklist, Codice, Link, Citazione, ?)
+- **Cheatsheet Markdown**: pannello collassabile con guida rapida per chi non conosce Markdown
+
+### 🔧 Tecnico
+- `updater.js`: aggiunto listener `visibilitychange` e `online`
+- `logger.js`: render tabellare compatto, `logComeTesto()`, debounce persistenza, MAX_MOD=250
+- `ai.js`: errori catchati e loggati con `log(...,'errore')`
+
+---
+
+## [1.0.5] – 2025-01-06
+
+### ✨ Nuove funzionalità
+- **Pulsante ✨ AI nell'editor Markdown**: apre un panel inline con:
+  - Testo precompilato dall'editor (modificabile)
+  - Campo istruzioni aggiuntive opzionale (es. "aggiungi titoli", "formatta come lista")
+  - Indicatore provider attivo con avatar e stato chiave
+  - Anteprima doppia: raw Markdown + rendering visuale
+  - Azioni: ✅ Sostituisci / ➕ Aggiungi in fondo / 🔄 Rigenera / ✕ Annulla
+- Errori AI nel panel loggati in log eventi con tipo `errore`
+
+### 🔧 Tecnico
+- `js/ai.js`: `formattaInMarkdown(testo, istruzioni, provider)` + `getProviderStatus()`
+- `js/ui.js`: listener completo AI panel, gestione stati loading/error/success
+- `css/app.css`: animazione panel, stili raw/preview, responsive mobile
+
+---
+
+## [1.0.6] – 2025-01-07
+
+### 🐛 Fix critico
+- **Note duplicate al salvataggio**: ogni apertura del modal aggiungeva un nuovo listener sul bottone Salva senza rimuovere quello precedente. Al 3° salvataggio → 3 note create simultaneamente.
+  - **Soluzione 1**: clonazione del bottone Salva ad ogni apertura modal → elimina tutti i listener accumulati
+  - **Soluzione 2**: guard `_staSalvando` anti-doppio-click → se il salvataggio è già in corso, i click successivi vengono ignorati
+  - **Soluzione 3**: bottone disabilitato durante il salvataggio con feedback "⏳ Salvataggio…"
+- Errori di salvataggio ora loggati nel log eventi
+
+### 🔧 Tecnico aggiunto in REGOLE_ORO
+- Mai aggiungere `addEventListener` su elementi DOM persistenti senza prima rimuovere i listener precedenti
+- Usare sempre `cloneNode(true) + replaceChild` per reset listener su bottoni riutilizzati
+
+---
+
+## [1.1.0] – 2025-01-08
+
+### ✨ Nuove funzionalità
+- **Gerarchia elementi**: campo `parentId` su ogni elemento. Struttura: Macroprogetto → Progetto → Nota/Task/Idea
+- **Vista Albero**: albero collassabile con drag & drop per spostare elementi, azioni rapide per tipo
+- **Vista Tabella**: colonne Macroprogetto / Progetto / Titolo / Tipo / Priorità / Stato / Scadenza, ordinabile
+- **Icon Picker**: 60+ emoji in 6 categorie (Lavoro, Progetto, Idee, Task, Natura, Personale) per personalizzare ogni elemento
+- **Selettore Genitore**: campo "Genitore" nel form crea/modifica con ricerca e selezione
+- **Breadcrumb in card**: le card mostrano il padre (es. "📁 Channel Engine ›")
+- **Import .md**: bottone 📂 nella toolbar Markdown per importare file .md locali
+- **Grafo migliorato**: archi gerarchici (solidi blu) distinti da collegamenti liberi (tratteggiati grigi)
+
+### 🐛 Fix
+- **Gemini**: tornato a `gemini-2.5-flash` (stesso modello che funziona in Amici FC)
+
+### 🔧 Tecnico
+- `db.js`: DB_VERSION → 2, indice `parentId`, `creaElemento` + `buildAlbero()`, `getElementiFigli()`
+- `js/tree.js`: nuovo modulo vista albero con drag & drop
+- `js/tableview.js`: nuovo modulo vista tabella ordinabile/filtrabile
+- `js/icons.js`: libreria icone emoji con picker interattivo
+- `ui.js`: integra tree, table, icon picker, parent selector, import .md, breadcrumb card
+- `graph.js`: edge type `gerarchia` vs `libero` con stili distinti
+
+### 📋 Aggiornamento REGOLE_ORO
+- Mai aggiungere addEventListener su elementi DOM persistenti senza reset preventivo
+- Per gerarchie in IndexedDB usare Adjacency List (parentId) — max 3 livelli in beta

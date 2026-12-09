@@ -1,0 +1,5 @@
+{
+  "version": "0.027",
+  "date": "2026-12-08",
+  "changelog": "Sincronizzazione Firebase: la configurazione del progetto la inserisce ogni utente nelle Impostazioni (nessuna chiave nel codice)."
+}

@@ -1,0 +1,173 @@
+/* ============================================================
+   Groviglio – dashboard.js
+   Dashboard interattiva delle scadenze: Scaduti, Oggi,
+   Prossimi 7 giorni, Più avanti, Senza data (solo task aperti).
+   Un clic su un blocco filtra l'elenco; un clic su una riga apre l'elemento.
+   ============================================================ */
+
+import { getElementiTutti } from './db.js';
+import { getIcona } from './icons.js';
+
+let _callbacks = {};
+let _bucket = 'scaduti';   // blocco selezionato
+let _tipo   = '';          // filtro per tipo ('' = tutti)
+
+export function initDashboard(callbacks) { _callbacks = callbacks || {}; }
+
+/* ─── Utilità date (sempre sul calendario locale) ─────────── */
+function chiaveData(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+function giorniTra(a, b) {           // b - a in giorni interi, con a e b come 'YYYY-MM-DD'
+  const [ya, ma, da] = a.split('-').map(Number);
+  const [yb, mb, db] = b.split('-').map(Number);
+  return Math.round((Date.UTC(yb, mb - 1, db) - Date.UTC(ya, ma - 1, da)) / 86400000);
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/** Un elemento è chiuso se completato o in uno stato finale */
+function chiuso(el) {
+  return !!el.completato || ['fatto', 'concluso', 'realizzata'].includes(el.stato);
+}
+
+/** Etichetta relativa: "scaduto da 3 gg", "oggi", "domani", "tra 5 gg" */
+function etichetta(diff) {
+  if (diff < -1) return `scaduto da ${-diff} gg`;
+  if (diff === -1) return 'scaduto ieri';
+  if (diff === 0) return 'oggi';
+  if (diff === 1) return 'domani';
+  return `tra ${diff} gg`;
+}
+
+const BUCKET = {
+  scaduti:   { label: 'Scaduti',        icona: '🔥', classe: 'dash-rosso'   },
+  oggi:      { label: 'Oggi',           icona: '📌', classe: 'dash-arancio' },
+  settimana: { label: 'Prossimi 7 gg',  icona: '🗓️', classe: 'dash-giallo'  },
+  dopo:      { label: 'Più avanti',     icona: '⏳', classe: 'dash-blu'     },
+  senza:     { label: 'Task senza data', icona: '❔', classe: 'dash-grigio'  },
+};
+
+const TIPI = [
+  { val: '',               lbl: 'Tutti' },
+  { val: 'ticket',         lbl: '🎫 Ticket' },
+  { val: 'task',           lbl: '✅ Task' },
+  { val: 'progetto',       lbl: '📁 Progetti' },
+  { val: 'macroprogetto',  lbl: '🏛️ Macro' },
+  { val: 'nota',           lbl: '📝 Note' },
+  { val: 'idea',           lbl: '💡 Idee' },
+];
+
+/* ─── Render ──────────────────────────────────────────────── */
+export async function renderDashboard() {
+  const container = document.getElementById('dashboard-container');
+  if (!container) return;
+
+  const oggi = chiaveData(new Date());
+  const tutti = (await getElementiTutti()).filter(el => !chiuso(el));
+
+  // Prima applico il filtro per tipo, così i contatori restano coerenti con la lista
+  const base = tutti.filter(el => !_tipo || (_tipo === 'ticket' ? !!el.raccoltaId : _tipo === 'task' ? (el.tipo === 'task' && !el.raccoltaId) : el.tipo === _tipo));
+
+  const gruppi = { scaduti: [], oggi: [], settimana: [], dopo: [], senza: [] };
+  for (const el of base) {
+    if (el.scadenza) {
+      const diff = giorniTra(oggi, String(el.scadenza).split('T')[0]);
+      el._diff = diff;
+      if (diff < 0) gruppi.scaduti.push(el);
+      else if (diff === 0) gruppi.oggi.push(el);
+      else if (diff <= 7) gruppi.settimana.push(el);
+      else gruppi.dopo.push(el);
+    } else if (el.tipo === 'task' && !el.raccoltaId) {
+      gruppi.senza.push(el);
+    }
+  }
+  for (const k of ['scaduti', 'oggi', 'settimana', 'dopo']) gruppi[k].sort((a, b) => a._diff - b._diff);
+  gruppi.senza.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+
+  const schede = Object.entries(BUCKET).map(([k, b]) => {
+    const n = gruppi[k].length;
+    // Alone pulsante solo se il blocco richiede attenzione (valore > 0), come da tema Bee
+    const glow = n > 0 && (k === 'scaduti' || k === 'oggi') ? ' attenzione' : '';
+    return `
+      <button class="dash-card ${b.classe}${_bucket === k ? ' attiva' : ''}${glow}" data-bucket="${k}" type="button">
+        <span class="dash-label">${b.icona} ${b.label}</span>
+        <span class="dash-value">${n}</span>
+      </button>`;
+  }).join('');
+
+  const chips = TIPI.map(t =>
+    `<button class="dash-chip${_tipo === t.val ? ' attivo' : ''}" data-tipo="${t.val}" type="button">${t.lbl}</button>`
+  ).join('');
+
+  const righe = gruppi[_bucket].map(el => {
+    const mostraData = el.scadenza && _bucket !== 'senza';
+    const quando = mostraData
+      ? `<span class="dash-quando ${el._diff < 0 ? 'in-ritardo' : el._diff === 0 ? 'oggi' : ''}">${etichetta(el._diff)}</span>`
+      : '';
+    const dataTxt = el.scadenza ? new Date(el.scadenza).toLocaleDateString('it-IT') : '';
+    return `
+      <button class="dash-riga" data-id="${esc(el.id)}" type="button">
+        <span class="dash-riga-icona">${getIcona(el)}</span>
+        <span class="dash-riga-testo">
+          <span class="dash-riga-titolo">${esc(el.titolo)}</span>
+          <span class="dash-riga-meta">${el.raccoltaId ? 'ticket' : esc(el.tipo)}${el.stato ? ' · ' + esc(String(el.stato).replace('_', ' ')) : ''}${dataTxt && mostraData ? ' · ' + dataTxt : ''}</span>
+        </span>
+        ${quando}
+      </button>`;
+  }).join('');
+
+  const vuoto = {
+    scaduti:   'Nessuna scadenza superata. 🎉',
+    oggi:      'Niente in scadenza oggi.',
+    settimana: 'Niente nei prossimi 7 giorni.',
+    dopo:      'Nessuna scadenza più avanti.',
+    senza:     'Tutti i task hanno una data.',
+  }[_bucket];
+
+  container.innerHTML = `
+    <div class="dash-wrap">
+      <div class="dash-intro">Scadenze di ticket, progetti e task. Tocca un blocco per vedere l'elenco.</div>
+      <div class="dash-grid">${schede}</div>
+      <div class="dash-chips">${chips}</div>
+      <div class="dash-lista">
+        <div class="dash-lista-titolo">${BUCKET[_bucket].icona} ${BUCKET[_bucket].label}
+          <span class="dash-lista-n">${gruppi[_bucket].length}</span></div>
+        ${righe || `<div class="dash-vuoto">${vuoto}</div>`}
+      </div>
+      <div class="dash-dati" id="dash-dati"></div>
+    </div>`;
+  caricaDimensioni(container.querySelector('#dash-dati'));
+
+  container.querySelectorAll('[data-bucket]').forEach(b =>
+    b.addEventListener('click', () => { _bucket = b.dataset.bucket; renderDashboard(); }));
+  container.querySelectorAll('[data-tipo]').forEach(b =>
+    b.addEventListener('click', () => { _tipo = b.dataset.tipo; renderDashboard(); }));
+  container.querySelectorAll('[data-id]').forEach(b =>
+    b.addEventListener('click', () => _callbacks.onApri?.(b.dataset.id)));
+}
+
+/* Riquadro "Dati": peso del Live, dello Storico e (in futuro) di Firebase */
+const LIMITE_FIREBASE = 1024 * 1024 * 1024;   // 1 GiB del piano gratuito Spark (valore indicativo)
+async function caricaDimensioni(box) {
+  if (!box) return;
+  try {
+    const [{ calcolaDimensioni, formatta }, { datiStorico, candidati, giorniStorico }] = await Promise.all([import('./dbsize.js'), import('./storico.js')]);
+    const [d, s, giorni] = await Promise.all([calcolaDimensioni(), datiStorico(), giorniStorico()]);
+    const da = (await candidati(giorni));
+    const perc = Math.min(100, (Math.max(d.totale, 0) / LIMITE_FIREBASE) * 100);
+    const avviso = perc >= 70
+      ? `<div class="dash-dati-avviso">⚠️ Il Live usa il ${perc.toFixed(0)}% dello spazio gratuito di Firebase: conviene archiviare.</div>`
+      : da.length ? `<div class="dash-dati-hint">🗄️ ${da.length} ticket chiusi da oltre ${giorni} giorni possono andare nello Storico (Impostazioni › Backup e dati).</div>` : '';
+    const fb = (await import('./sync.js')).statoSync();
+    const percFb = Math.min(100, (fb.byte / LIMITE_FIREBASE) * 100);
+    box.innerHTML = `<div class="dash-lista-titolo">💾 Dati</div>
+      <div class="dash-dati-griglia">
+        <div><span class="dash-label">Live (locale)</span><span class="dash-dati-val">${formatta(d.totale)}</span><span class="dash-sub">${d.ticket.n} ticket · ${d.altri.n} appunti</span></div>
+        <div><span class="dash-label">Storico (locale)</span><span class="dash-dati-val">${formatta(s.byte)}</span><span class="dash-sub">${s.n} ticket archiviati</span></div>
+        <div><span class="dash-label">Live su Firebase</span><span class="dash-dati-val">${fb.collegato ? formatta(fb.byte) : '—'}</span><span class="dash-sub">${fb.collegato ? fb.voci + ' voci sincronizzate' : 'non ancora collegato'}</span></div>
+      </div>
+      <div class="dash-dati-barra" title="Live rispetto al limite gratuito di Firebase (1 GiB)"><span style="width:${Math.max(1, perc)}%"></span></div>
+      ${avviso}`;
+  } catch (e) { box.textContent = ''; }
+}
