@@ -121,7 +121,10 @@ async function inviaMessaggio() {
 
 /* ─── Chiamata AI (router provider) ──────────────────────── */
 async function chiamaAI(testo) {
-  const contescoTxt = buildContesto();
+  let contescoTxt = buildContesto();
+  if (_usaAppunti) {                                   // il calendario (compleanni, eventi, scadenze) fa parte dei dati dell'utente
+    try { const cal = await (await import('./calendario.js')).testoCalendario(); if (cal) contescoTxt += `\n\n${cal}`; } catch (_) { /* senza calendario si risponde lo stesso */ }
+  }
   const storico = await getStoricoChatSessione(_sessione);
   // Ultimi 10 messaggi per non sforare il contesto
   const messaggiRecenti = storico.slice(-10).map(m => ({

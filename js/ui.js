@@ -136,6 +136,7 @@ export async function navigaA(vista) {
   const titles = {
     dashboard:    'Dashboard scadenze',
     calendario:   'Calendario',
+    registro:     'Registro e diagnostica',
     raccolte:     'Raccolte ticket',
     statistiche:  'Statistiche ticket',
     elenco:       'Elenco appunti e progetti',
@@ -156,6 +157,7 @@ export async function navigaA(vista) {
   // Carica contenuto vista
   switch (vista) {
     case 'dashboard':    await renderDashboard(); break;
+    case 'registro':     await (await import('./registro.js')).renderRegistro(); break;
     case 'calendario':   await (await import('./calendario.js')).renderCalendario(); break;
     case 'raccolte':     await renderRaccolte(); break;
     case 'statistiche':  await (await import('./statistiche.js')).renderStatistiche(); break;
@@ -1687,8 +1689,6 @@ async function htmlBloccoProvider(p) {
 async function renderImpostazioni() {
   // Legge direttamente da IndexedDB per avere dati freschi
   // (evita dipendenza dalla cache in-memoria del logger)
-  const modFreschi = (await getImpostazione('ultimeMod', [])) || [];
-  const logFreschi = (await getImpostazione('eventLog',  [])) || [];
 
   const providerAI    = providerValido(await getImpostazione('providerAI', 'claude'));
   const blocchiProvider = (await Promise.all(ELENCO_PROVIDER.map(htmlBloccoProvider))).join('');
@@ -1918,48 +1918,16 @@ async function renderImpostazioni() {
         </div>
       </div>
 
-      <!-- Ultime modifiche -->
+      <!-- Registro: ora è una voce a parte del menu -->
       <div class="settings-section">
-        <div class="settings-section-title acc-closed" data-accordion="ultimeMod"
-          style="display:flex;align-items:center;justify-content:space-between">
-          <span>🕐 Ultime modifiche (${modFreschi.length}/250)</span>
-        </div>
-        <div class="settings-section-body" style="display:none">
-        <div id="ultime-mod-list" style="max-height:260px;overflow-y:auto">
-          ${renderUltimeModHTML(modFreschi)}
-        </div>
-        </div>
-      </div>
-
-      <!-- Log eventi -->
-      <div class="settings-section">
-        <div class="settings-section-title acc-closed" data-accordion="log"
-          style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <span>📋 Log eventi (${logFreschi.length}/250)</span>
-          <div style="display:flex;gap:6px" onclick="event.stopPropagation()">
-            <button id="btn-copia-log" style="
-              background:none;border:1px solid var(--border);color:var(--text-secondary);
-              font-size:.65rem;cursor:pointer;font-family:var(--font-ui);padding:2px 8px;
-              border-radius:4px;transition:all var(--transition)
-            ">📋 Copia</button>
-            <button id="btn-cancella-log" style="
-              background:none;border:1px solid var(--border);color:var(--text-muted);
-              font-size:.65rem;cursor:pointer;font-family:var(--font-ui);padding:2px 8px;
-              border-radius:4px;
-            ">🗑️</button>
+        <div class="settings-section-title">📋 Registro e diagnostica</div>
+        <div class="settings-item">
+          <div class="settings-item-icon">🩺</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Registro eventi, ultime modifiche e diagnostica</div>
+            <div class="settings-item-desc">Errori, sincronizzazione, import e stato dell'app: ora in una voce del menu</div>
           </div>
-        </div>
-        <div class="settings-section-body" style="display:none">
-        <div id="log-container" style="max-height:240px;overflow-y:auto">
-          ${renderLogHTML(logFreschi.slice(0,50))}
-        </div>
-        ${logFreschi.length > 50 ? `
-        <div style="padding:8px 14px;border-top:1px solid var(--border)">
-          <button class="btn btn-secondary" id="btn-log-tutti"
-            style="width:100%;font-size:.72rem;padding:6px">
-            Mostra tutte le ${logFreschi.length} voci
-          </button>
-        </div>` : ''}
+          <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-apri-registro">Apri</button></div>
         </div>
       </div>
 
@@ -2329,41 +2297,7 @@ function setupImpostazioniListeners() {
     e.target.disabled = false;
   });
 
-  // Log: copia tutto
-  document.getElementById('btn-copia-log')?.addEventListener('click', async () => {
-    const testo = logComeTesto();
-    try {
-      await navigator.clipboard.writeText(testo);
-      mostraToast('📋 Log copiato negli appunti', 'success');
-    } catch {
-      // Fallback per browser che non supportano clipboard API
-      const ta = document.createElement('textarea');
-      ta.value = testo;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      mostraToast('📋 Log copiato', 'success');
-    }
-  });
-
-  // Log: cancella
-  document.getElementById('btn-cancella-log')?.addEventListener('click', async () => {
-    if (!confirm('Cancellare il log eventi?')) return;
-    await cancellaLog();
-    document.getElementById('log-container').innerHTML = renderLogHTML([]);
-    mostraToast('Log cancellato', 'info');
-  });
-
-  // Log: mostra tutto
-  document.getElementById('btn-log-tutti')?.addEventListener('click', () => {
-    const cont = document.getElementById('log-container');
-    cont.innerHTML = renderLogHTML(getLog());
-    cont.style.maxHeight = '600px';
-    document.getElementById('btn-log-tutti').style.display = 'none';
-  });
+  document.getElementById('btn-apri-registro')?.addEventListener('click', () => navigaA('registro'));
 
   // Reset
   document.getElementById('btn-reset')?.addEventListener('click', async () => {

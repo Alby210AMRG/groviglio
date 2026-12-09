@@ -5,7 +5,7 @@
 
 import { getImpostazione, setImpostazione } from './db.js';
 
-const MAX_LOG = 250;
+const MAX_LOG = 500;
 const MAX_MOD = 250;
 const KEY_LOG = 'eventLog';
 const KEY_MOD = 'ultimeMod';
@@ -15,6 +15,7 @@ let _mod = [];
 
 /* ─── Init ────────────────────────────────────────────────── */
 export async function initLogger() {
+  catturaErrori();
   try {
     _log = (await getImpostazione(KEY_LOG, [])) || [];
     _mod = (await getImpostazione(KEY_MOD, [])) || [];
@@ -27,17 +28,35 @@ export async function initLogger() {
 
 /* ─── Log evento ──────────────────────────────────────────── */
 export function log(messaggio, tipo = 'sistema', extra = null) {
+  // Lo stesso messaggio ripetuto di seguito (entro 2 minuti) aumenta un contatore invece di riempire il registro
+  const ultimo = _log[0];
+  if (ultimo && ultimo.tipo === tipo && ultimo.msg === String(messaggio) && Date.now() - new Date(ultimo.ts).getTime() < 120000) {
+    ultimo.n = (ultimo.n || 1) + 1; ultimo.ts = new Date().toISOString(); _salvaLog(); return ultimo;
+  }
   const voce = {
     id:  Date.now() + Math.random(),
     ts:  new Date().toISOString(),
     tipo,
     msg: String(messaggio),
-    extra: extra ? JSON.stringify(extra).substring(0, 200) : null,
+    extra: extra ? (typeof extra === 'string' ? extra : JSON.stringify(extra)).substring(0, tipo === 'errore' ? 700 : 200) : null,
   };
   _log.unshift(voce);
   if (_log.length > MAX_LOG) _log.length = MAX_LOG;
   _salvaLog();
   return voce;
+}
+
+/* ─── Errori non gestiti: finiscono nel registro (utili per capire i problemi) ─── */
+let _catturaAttiva = false;
+function catturaErrori() {
+  if (_catturaAttiva) return; _catturaAttiva = true;
+  window.addEventListener('error', e => {
+    if (!e.message || /ResizeObserver loop/.test(e.message)) return;
+    log(`Errore: ${e.message}`, 'errore', `${(e.filename || '').split('/').slice(-2).join('/')}:${e.lineno || '?'}:${e.colno || '?'}${e.error?.stack ? '\n' + e.error.stack : ''}`);
+  });
+  window.addEventListener('unhandledrejection', e => {
+    const r = e.reason; log(`Promessa non gestita: ${r?.message || r}`, 'errore', r?.stack || null);
+  });
 }
 
 /* ─── Registra modifica elemento ──────────────────────────── */
@@ -90,7 +109,7 @@ function _salvaMod() {
 }
 
 /* ─── Render Log compatto ─────────────────────────────────── */
-const TIPO_META = {
+export const TIPO_META = {
   crea:     { i:'✨', c:'var(--type-progetto)' },
   modifica: { i:'✏️', c:'var(--type-nota)' },
   elimina:  { i:'🗑️', c:'var(--danger)' },
@@ -98,6 +117,7 @@ const TIPO_META = {
   ai:       { i:'🤖', c:'var(--type-task)' },
   errore:   { i:'❌', c:'var(--danger)' },
   backup:   { i:'💾', c:'var(--warning)' },
+  sync:     { i:'☁️', c:'var(--accent-blue)' },
   import:   { i:'📥', c:'var(--type-idea)' },
 };
 

@@ -94,7 +94,7 @@ export async function accedi(email, password) {
     stato.sporchi = (await getElementiTutti()).map(e => e.id);
     stato.impSporche = [...CHIAVI_IMPOSTAZIONI];
     salvaStato(); annuncia();
-    log('Sincronizzazione: accesso eseguito', 'sistema');
+    log('Sincronizzazione: accesso eseguito', 'sync');
   } catch (e) { throw new Error(messaggioAuth(e.codice || e.message)); }
 }
 export async function esci() {
@@ -184,7 +184,7 @@ export async function sincronizza() {
     for (const id of [...stato.sporchi]) {
       const el = await getElemento(id); if (!el) { stato.sporchi = stato.sporchi.filter(x => x !== id); continue; }
       const j = JSON.stringify(el);
-      if (new Blob([j]).size > MAX_DOC) { stato.grandi++; stato.sporchi = stato.sporchi.filter(x => x !== id); log(`Sincronizzazione: “${el.titolo}” è troppo grande per Firebase (immagini?) e resta solo su questo dispositivo`, 'errore'); continue; }
+      if (new Blob([j]).size > MAX_DOC) { stato.grandi++; stato.sporchi = stato.sporchi.filter(x => x !== id); log(`Sincronizzazione: “${el.titolo}” è troppo grande per Firebase (immagini?) e resta solo su questo dispositivo`, 'sync'); continue; }
       scritture.push(scritturaDoc('elementi', id, j, Date.parse(el.updatedAt) || Date.now(), false)); inviatiEl.push([id, j.length]);
     }
     for (const [id, t] of Object.entries(stato.lapidi)) scritture.push(scritturaDoc('elementi', id, '', t, true));
@@ -204,11 +204,11 @@ export async function sincronizza() {
 
     stato.ultimaSync = new Date().toISOString(); stato.errore = null;
     if (es.scaricati || es.eliminati) document.dispatchEvent(new CustomEvent('storico-cambiato'));
-    log(`Sincronizzazione: scaricati ${es.scaricati}, inviati ${es.inviati}, eliminati ${es.eliminati}`, 'sistema');
+    log(`Sincronizzazione: scaricati ${es.scaricati}, inviati ${es.inviati}, eliminati ${es.eliminati}`, 'sync');
     return es;
   } catch (e) {
     stato.errore = e.message || String(e);
-    log('Sincronizzazione: ' + stato.errore, 'errore');
+    log('Sincronizzazione: ' + stato.errore, 'errore', 'sync');
     throw e;
   } finally { _inCorso = false; salvaStato(); annuncia(); }
 }

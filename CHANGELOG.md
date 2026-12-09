@@ -5,6 +5,12 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.029
+- Registro: nuova voce del menu (tolta dalle Impostazioni) con eventi filtrabili e ricercabili, ultime modifiche e diagnostica; rapporto da copiare o scaricare, senza chiavi né password
+- Gli errori dell'app e le promesse non gestite finiscono da soli nel registro; messaggi ripetuti raggruppati; log da 500 voci; nuovo tipo "sync"
+- Assistente AI: ora conosce compleanni, eventi e prossimi 30 giorni del calendario
+- Logo più grande nel menu
+
 ## 0.028
 - Calendario: vista mensile e prossimi 30 giorni con scadenze di ticket, note, idee e progetti, compleanni ed eventi liberi (ricorrenza annuale o mensile)
 - Importazione compleanni da CSV (nome,data) senza doppioni; gli eventi si sincronizzano con Firebase

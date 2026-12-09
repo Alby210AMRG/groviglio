@@ -12,6 +12,7 @@
 | Area | Cosa fa |
 |---|---|
 | 🎫 **Raccolte ticket** | Tabelle con campi personalizzati (selezione, etichette colorate, date, link…), vista Kanban, diario datato, immagini, scadenze, "Assegnato a", colonne ordinabili/ridimensionabili con ordinamento ricordato |
+| 🩺 **Registro** | Eventi e errori con filtri, ultime modifiche, diagnostica con rapporto da condividere |
 | 📊 **Export Excel** | Tutti i ticket (Live e Storico) con tutti i campi in un .xlsx, un foglio per raccolta |
 | 📅 **Calendario** | Mese + prossimi 30 giorni: scadenze di ticket, note e progetti, compleanni (import CSV) ed eventi con ricorrenza |
 | 📊 **Statistiche ticket** | Aperti/chiusi, tempo medio di chiusura, scaduti, andamento ultimi 12 mesi, distribuzione per campo |
@@ -116,6 +117,7 @@ groviglio/
 │   ├── ui.js              # viste, menu, impostazioni, modali
 │   ├── raccolte.js        # ticket: tabella, Kanban, campi, tracking
 │   ├── statistiche.js     # statistiche ticket
+│   ├── registro.js        # registro eventi e diagnostica
 │   ├── calendario.js      # calendario, eventi e compleanni
 │   ├── exportexcel.js     # export ticket in .xlsx
 │   ├── graph.js · tree.js · tableview.js   # mappa, albero, tabella

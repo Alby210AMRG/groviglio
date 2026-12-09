@@ -6,6 +6,7 @@
    Gli eventi sono elementi di tipo 'evento' (si sincronizzano come gli altri) ma non compaiono
    in Elenco, Mappa e Tabella. Data in `scadenza` (AAAA-MM-GG), ricorrenza in `ricorrenza`.
    ============================================================ */
+import { log } from './logger.js';
 import { getElementiTutti, getElemento, creaElemento, aggiornaElemento, eliminaElemento } from './db.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -190,9 +191,25 @@ function importaCsv() {
       const id = 'compleanno-' + slug(x.nome), dati = { titolo: x.nome, scadenza: x.data, categoria: 'compleanno', ricorrenza: 'annuale' };
       if (tutti.has(id)) { await aggiornaElemento(id, dati); agg++; } else { await creaElemento({ ...dati, id, tipo: 'evento' }); nuovi++; }
     }
+    log(`Calendario: importati compleanni da CSV (${nuovi} nuovi, ${agg} aggiornati, ${scartate.length} scartati)`, 'import');
     const { mostraToast } = await import('./ui.js');
     mostraToast(`🎂 Compleanni: ${nuovi} nuovi, ${agg} aggiornati`, 'success');
     renderCalendario();
   };
   input.click();
+}
+
+/* ─── Testo del calendario per l'assistente AI (compleanni, eventi, prossimi 30 giorni) ─── */
+export async function testoCalendario() {
+  const els = await getElementiTutti();
+  const ev = els.filter(e => e.tipo === 'evento' && e.scadenza);
+  if (!ev.length) return '';
+  const oggi = iso(new Date()), fra30 = iso(piu(new Date(), 30)), gm = s => daIt(s).slice(0, 5);
+  const comp = ev.filter(e => e.categoria === 'compleanno' && e.ricorrenza === 'annuale').sort((a, b) => String(a.scadenza).slice(5).localeCompare(String(b.scadenza).slice(5)));
+  const altri = ev.filter(e => !comp.includes(e));
+  const prossimi = voci(oggi, fra30, els).filter(v => v.k === 'compleanno' || v.k === 'evento' || v.k === 'ticket');
+  return `## CALENDARIO (oggi è ${daIt(oggi)})\n` +
+    (comp.length ? `Compleanni (ogni anno): ${comp.map(e => `${e.titolo} ${gm(String(e.scadenza).split('T')[0])}`).join('; ')}\n` : '') +
+    (altri.length ? `Eventi: ${altri.map(e => `${e.titolo} ${daIt(String(e.scadenza).split('T')[0])}${e.ricorrenza ? ' (' + e.ricorrenza + ')' : ''}`).join('; ')}\n` : '') +
+    (prossimi.length ? `Prossimi 30 giorni: ${prossimi.map(v => `${daIt(v.data)} ${v.k === 'ticket' ? 'ticket ' : ''}${v.titolo}`).join('; ')}\n` : '');
 }

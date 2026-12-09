@@ -12,11 +12,11 @@ import { initLogger, log } from './logger.js';
 /* ─── Boot ────────────────────────────────────────────────── */
 async function boot() {
   try {
-    // 1. Logger prima di tutto (traccia tutti gli eventi successivi)
-    await initLogger();
-
-    // 2. Apri IndexedDB
+    // 1. Apri IndexedDB (il logger conserva il registro nel database: prima va aperto)
     await openDB();
+
+    // 2. Logger subito dopo (traccia tutti gli eventi successivi e gli errori non gestiti)
+    await initLogger();
     log('Database aperto', 'sistema');
 
     // 3. Registra Service Worker (PRIMA dell'UI, così è pronto)

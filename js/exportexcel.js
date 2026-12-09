@@ -4,6 +4,7 @@
    il diario, le date e lo stato. Il file .xlsx è costruito qui, senza librerie (zip “store” + XML).
    ============================================================ */
 import { getElementiTutti, getImpostazione } from './db.js';
+import { log } from './logger.js';
 
 /* ─── ZIP minimale (senza compressione) ───────────────────── */
 const TAB = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -115,5 +116,7 @@ export async function esportaExcel() {
   const blob = zip(file), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `Groviglio-ticket-${new Date().toISOString().slice(0, 10)}.xlsx`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  return fogli.reduce((n, f) => n + f.righe.length, 0);
+  const tot = fogli.reduce((n, f) => n + f.righe.length, 0);
+  log(`Esportati ${tot} ticket in Excel (${fogli.length} fogli)`, 'backup');
+  return tot;
 }

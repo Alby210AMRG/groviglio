@@ -1,5 +1,5 @@
 {
-  "version": "0.028",
+  "version": "0.029",
   "date": "2026-12-08",
-  "changelog": "Nuovo Calendario (scadenze, compleanni con import CSV, eventi con ricorrenza), eventi di oggi e prossimi nella Dashboard, esportazione di tutti i ticket in Excel."
+  "changelog": "Nuova voce Registro (eventi con filtri e ricerca, ultime modifiche, diagnostica con rapporto da copiare), errori dell’app registrati da soli, assistente AI che vede compleanni ed eventi, logo più grande."
 }

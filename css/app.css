@@ -3282,7 +3282,7 @@ body {
   #app.menu-chiuso #sidebar:not(.aperto) .nav-item > span:first-child:not(.nav-label){font-size:1.2rem}
   #app.menu-chiuso #sidebar:not(.aperto) .nav-section-label{padding:0;margin-top:10px;height:1px}
   #app.menu-chiuso #sidebar:not(.aperto) .sidebar-logo{padding:14px 6px;justify-content:center}
-  #app.menu-chiuso #sidebar:not(.aperto) .sidebar-logo img{width:44px;height:44px}
+  #app.menu-chiuso #sidebar:not(.aperto) .sidebar-logo img{width:52px;height:52px;border-radius:14px}
   #app.menu-chiuso #sidebar:not(.aperto) .sidebar-search{padding:10px 8px}
   #app.menu-chiuso #sidebar:not(.aperto) .search-box{justify-content:center;padding:9px 0}
   #app.menu-chiuso #sidebar:not(.aperto) .sidebar-crea{padding:8px}
@@ -3301,7 +3301,8 @@ body {
 .search-empty{padding:12px;color:var(--text-muted);font-size:.85rem}
 
 .sidebar-logo-sub{white-space:nowrap;font-size:.75rem !important}
-.sidebar-logo img{width:48px;height:48px}
+.sidebar-logo img{width:76px;height:76px;border-radius:18px}
+.sidebar-logo{padding:16px 14px 14px;gap:14px}
 
 /* Assistente AI nel ticket */
 .rac-ai{border:1px solid var(--border);border-radius:8px;padding:12px 14px;background:var(--surface-2)}
@@ -3453,3 +3454,28 @@ body {
 .cal-lat-oggi .cal-lat-data{color:var(--accent-text)}
 .cal-vuoto{font-size:.85rem;color:var(--text-muted)}
 @media (max-width:900px){.cal-wrap{grid-template-columns:1fr;padding:10px}.cal-laterale{position:static;max-height:none}.cal-cella{min-height:64px}.cal-chip{font-size:.68rem;padding:1px 3px}}
+
+/* ═══ 0.029 – Registro e diagnostica ═══ */
+.reg-wrap{padding:16px;max-width:1100px}
+.reg-testa{margin-bottom:12px}
+.reg-barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.reg-cerca{flex:1;min-width:200px}
+.reg-info{font-size:.82rem;color:var(--text-secondary);margin:8px 0}
+.reg-lista{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.reg-riga{display:grid;grid-template-columns:26px 82px 1fr auto;gap:8px;align-items:start;padding:8px 12px;border-bottom:1px solid var(--border);font-size:.85rem}
+.reg-riga:last-child{border-bottom:0}
+.reg-click{cursor:pointer}.reg-click:hover{background:var(--surface-hover)}
+.reg-errore{background:rgba(224,72,96,.1)}
+.reg-tipo{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding-top:3px}
+.reg-msg{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.reg-n{font-size:.7rem;color:var(--text-muted);margin-left:4px}
+.reg-extra{margin:4px 0 0;padding:6px 8px;background:var(--surface-2);border-radius:6px;font-size:.72rem;color:var(--text-secondary);white-space:pre-wrap;max-height:140px;overflow:auto}
+.reg-ora{font-size:.72rem;color:var(--text-muted);white-space:nowrap;padding-top:3px}
+.reg-diag{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.reg-diag-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+.reg-diag-titolo{font-weight:700;margin-bottom:8px;color:var(--accent-text)}
+.reg-diag-riga{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--border);font-size:.82rem}
+.reg-diag-riga:last-child{border-bottom:0}
+.reg-diag-riga span{color:var(--text-secondary);flex-shrink:0}
+.reg-diag-riga b{font-weight:600;text-align:right;overflow-wrap:anywhere}
+@media (max-width:700px){.reg-riga{grid-template-columns:24px 1fr}.reg-tipo,.reg-ora{grid-column:2}.reg-msg{grid-column:2}}
