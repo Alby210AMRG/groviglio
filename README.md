@@ -12,6 +12,7 @@
 | Area | Cosa fa |
 |---|---|
 | 🎫 **Raccolte ticket** | Tabelle con campi personalizzati (selezione, etichette colorate, date, link…), vista Kanban, diario datato, immagini, scadenze, "Assegnato a", colonne ordinabili/ridimensionabili con ordinamento ricordato |
+| 📅 **Calendario** | Mese + prossimi 30 giorni: scadenze di ticket, note e progetti, compleanni (import CSV) ed eventi con ricorrenza |
 | 📊 **Statistiche ticket** | Aperti/chiusi, tempo medio di chiusura, scaduti, andamento ultimi 12 mesi, distribuzione per campo |
 | 🔎 **Tracking spedizioni** | Link per vettore (UPS, DHL, GLS, BRT…) configurabile; il numero nel ticket diventa cliccabile |
 | 📝 **Appunti, idee, progetti** | Markdown, tag, priorità, allegati, collegamenti tra elementi |
@@ -114,6 +115,7 @@ groviglio/
 │   ├── ui.js              # viste, menu, impostazioni, modali
 │   ├── raccolte.js        # ticket: tabella, Kanban, campi, tracking
 │   ├── statistiche.js     # statistiche ticket
+│   ├── calendario.js      # calendario, eventi e compleanni
 │   ├── graph.js · tree.js · tableview.js   # mappa, albero, tabella
 │   ├── dashboard.js · dbsize.js            # dashboard e dimensione dati
 │   ├── storico.js         # archivio locale

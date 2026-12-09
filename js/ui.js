@@ -135,6 +135,7 @@ export async function navigaA(vista) {
   // Aggiorna topbar
   const titles = {
     dashboard:    'Dashboard scadenze',
+    calendario:   'Calendario',
     raccolte:     'Raccolte ticket',
     statistiche:  'Statistiche ticket',
     elenco:       'Elenco appunti e progetti',
@@ -155,6 +156,7 @@ export async function navigaA(vista) {
   // Carica contenuto vista
   switch (vista) {
     case 'dashboard':    await renderDashboard(); break;
+    case 'calendario':   await (await import('./calendario.js')).renderCalendario(); break;
     case 'raccolte':     await renderRaccolte(); break;
     case 'statistiche':  await (await import('./statistiche.js')).renderStatistiche(); break;
     case 'elenco':       await renderElenco(); break;

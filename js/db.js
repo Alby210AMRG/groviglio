@@ -105,6 +105,8 @@ export async function creaElemento(dati) {
     chiusoIl:    dati.chiusoIl    || null,     // data di chiusura (solo ticket)
     chiusoOrigine: dati.chiusoOrigine || null,  // 'app' = chiuso in Groviglio (data certa); 'import' = stimata da Anytype
     scadenza:    dati.scadenza    || null,
+    categoria:   dati.categoria   || null,     // eventi del calendario: 'evento' | 'compleanno'
+    ricorrenza:  dati.ricorrenza  || null,     // eventi del calendario: 'annuale' | 'mensile'
     coloreCustom:dati.coloreCustom|| null,
     // ── v1.1.0 ──
     parentId:    dati.parentId    || null,
@@ -138,7 +140,7 @@ function statoDefault(tipo) {
 /** Elementi "generali": esclude i ticket delle Raccolte, che hanno la loro vista */
 export async function getElementi() {
   const tutti = await promisify(tx(STORES.elementi).getAll());
-  return tutti.filter(el => !el.raccoltaId);
+  return tutti.filter(el => !el.raccoltaId && el.tipo !== 'evento');   // gli eventi hanno il Calendario
 }
 
 /** Tutti gli elementi, ticket delle Raccolte compresi (dashboard, Raccolte, import) */

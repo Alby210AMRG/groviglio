@@ -1,5 +1,5 @@
 {
-  "version": "0.027",
+  "version": "0.028",
   "date": "2026-12-08",
-  "changelog": "Sincronizzazione Firebase: la configurazione del progetto la inserisce ogni utente nelle Impostazioni (nessuna chiave nel codice)."
+  "changelog": "Nuovo Calendario: mese + prossimi 30 giorni con scadenze di ticket, note e progetti, compleanni (import CSV, ricorrenza annuale) ed eventi liberi."
 }

@@ -5,6 +5,10 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.028
+- Calendario: vista mensile e prossimi 30 giorni con scadenze di ticket, note, idee e progetti, compleanni ed eventi liberi (ricorrenza annuale o mensile)
+- Importazione compleanni da CSV (nome,data) senza doppioni; gli eventi si sincronizzano con Firebase
+
 ## 0.027
 - Sincronizzazione Firebase: la configurazione del progetto (firebaseConfig) si incolla nelle Impostazioni e resta solo sul dispositivo; rimossa dal codice. Dopo l'aggiornamento serve ripetere l'accesso
 

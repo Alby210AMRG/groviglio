@@ -3,7 +3,7 @@
    Fix: aggiornamento solo su consenso utente (no auto-reload)
    ============================================================ */
 
-const CACHE_NAME = 'groviglio-v0.027';
+const CACHE_NAME = 'groviglio-v0.028';
 const STATIC_ASSETS = [
   '/groviglio/',
   '/groviglio/index.html',
@@ -22,6 +22,7 @@ const STATIC_ASSETS = [
   '/groviglio/js/storico.js',
   '/groviglio/js/cifratura.js',
   '/groviglio/js/sync.js',
+  '/groviglio/js/calendario.js',
   '/groviglio/js/immagini.js',
   '/groviglio/js/statistiche.js',
   '/groviglio/fonts/inter-latin-wght-normal.woff2',

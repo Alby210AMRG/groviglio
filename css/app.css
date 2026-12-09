@@ -3423,3 +3423,33 @@ body {
 .rac-img-x{position:absolute;top:3px;right:3px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:50%;width:22px;height:22px;cursor:pointer;line-height:1}
 .rac-lightbox{position:fixed;inset:0;z-index:1500;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:20px}
 .rac-lightbox img{max-width:100%;max-height:100%;border-radius:6px}
+
+/* ═══ 0.028 – Calendario ═══ */
+.cal-wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:16px;align-items:start}
+.cal-barra{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.cal-titolo{font-size:1.15rem;min-width:150px;text-align:center}
+.cal-griglia{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface)}
+.cal-giorno-nome{padding:8px;text-align:center;font-size:.8rem;font-weight:600;color:var(--text-secondary);background:var(--surface-2);border-bottom:1px solid var(--border)}
+.cal-cella{min-height:104px;padding:4px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:2px;cursor:pointer;min-width:0}
+.cal-cella:nth-child(7n){border-right:0}
+.cal-cella:hover{background:var(--surface-hover)}
+.cal-fuori{opacity:.45}
+.cal-oggi{background:rgba(245,185,35,.1);box-shadow:inset 0 0 0 2px var(--accent-blue)}
+.cal-num{font-size:.8rem;font-weight:600;color:var(--text-secondary);padding:0 4px}
+.cal-chip{display:block;width:100%;text-align:left;font:inherit;font-size:.75rem;line-height:1.3;padding:2px 6px;border:0;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--surface-3);color:var(--text)}
+.cal-chip:hover{filter:brightness(1.15)}
+.cal-compleanno{background:rgba(236,110,173,.22)}
+.cal-ticket{background:rgba(90,150,240,.22)}
+.cal-evento{background:rgba(245,185,35,.24)}
+.cal-nota,.cal-idea,.cal-progetto,.cal-macroprogetto,.cal-task{background:rgba(120,200,140,.22)}
+.cal-scaduto{background:rgba(224,72,96,.32)!important;color:var(--text)}
+.cal-altri{font-size:.72rem;color:var(--text-secondary);padding:0 6px}
+.cal-legenda{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:.78rem;color:var(--text-secondary)}
+.cal-scaduto-l{color:#E04860}
+.cal-laterale{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;position:sticky;top:8px;max-height:calc(100vh - 100px);overflow:auto}
+.cal-lat-titolo{font-weight:700;margin-bottom:10px}
+.cal-lat-giorno{margin-bottom:10px;display:flex;flex-direction:column;gap:3px}
+.cal-lat-data{font-size:.75rem;font-weight:600;color:var(--text-secondary);text-transform:capitalize}
+.cal-lat-oggi .cal-lat-data{color:var(--accent-text)}
+.cal-vuoto{font-size:.85rem;color:var(--text-muted)}
+@media (max-width:900px){.cal-wrap{grid-template-columns:1fr;padding:10px}.cal-laterale{position:static;max-height:none}.cal-cella{min-height:64px}.cal-chip{font-size:.68rem;padding:1px 3px}}
