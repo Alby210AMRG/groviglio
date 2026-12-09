@@ -539,6 +539,8 @@ let _nomeUtente = null;
 export async function nomeUtente() {
   if (_nomeUtente === null) _nomeUtente = (await getImpostazione('nomeUtente', '')) || '';
   if (!_nomeUtente) {
+    /* Se la sincronizzazione Firebase è attiva uso l'email dell'accesso (senza chiedere nulla) */
+    try { const { statoSync } = await import('./sync.js'); const st = statoSync(); if (st.collegato && st.email) return st.email; } catch (e) { /* sync non disponibile */ }
     const n = (prompt('Come ti chiami? Il nome comparirà come autore delle note del diario (puoi cambiarlo in Impostazioni).') || '').trim();
     if (n) { _nomeUtente = n; await setImpostazione('nomeUtente', n); }
   }
@@ -768,8 +770,8 @@ export async function apriTicket(id, nuovo = false) {
       </details>`}
     </div>
     <div class="rac-m-piede">
-      <button type="button" class="btn btn-danger" data-azione="elimina">🗑️ Elimina ticket</button>
       ${nuovo ? '' : `<button type="button" class="btn ${el.completato ? 'btn-secondary' : 'btn-primary'}" data-azione="stato">${el.completato ? '↩️ Riapri ticket' : '✅ Segna come completato'}</button>`}
+      <button type="button" class="btn btn-danger" data-azione="elimina">🗑️ Elimina ticket</button>
       <span class="rac-m-info">Creato il ${dataIt(el.createdAt)} · si salva da solo</span>
     </div>`;
 

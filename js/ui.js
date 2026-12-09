@@ -1714,7 +1714,7 @@ async function renderImpostazioni() {
           <div class="settings-item-icon">👤</div>
           <div class="settings-item-info">
             <div class="settings-item-label">Il tuo nome</div>
-            <div class="settings-item-desc">Compare come autore delle note del diario nei ticket</div>
+            <div class="settings-item-desc">Autore delle note del diario. Se lo lasci vuoto e la sincronizzazione Firebase è attiva uso la tua email</div>
           </div>
           <div class="settings-item-ctrl"><input class="form-input" id="input-nome-utente" maxlength="40" placeholder="Es. Alberto" style="width:170px"></div>
         </div>
