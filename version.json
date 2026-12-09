@@ -1,5 +1,5 @@
 {
-  "version": "0.029",
+  "version": "0.030",
   "date": "2026-12-08",
-  "changelog": "Nuova voce Registro (eventi con filtri e ricerca, ultime modifiche, diagnostica con rapporto da copiare), errori dell’app registrati da soli, assistente AI che vede compleanni ed eventi, logo più grande."
+  "changelog": "Ticket: diario con ora e autore, campi Done e OK nascosti, Completato spostato accanto a Elimina con conferma (anche dalla tabella)."
 }

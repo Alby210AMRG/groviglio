@@ -12,11 +12,9 @@ const leggi = p => fs.readFileSync(path.join(root, p), 'utf8');
 // 1. Sintassi di ogni file JS
 const jsFiles = fs.readdirSync(path.join(root, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f).concat(['sw.js']);
 for (const f of jsFiles) {
-  try { execFileSync('node', ['--check', '--input-type=module', path.join(root, f)], { stdio: 'pipe' }); }
-  catch {
-    try { execFileSync('node', ['--check', path.join(root, f)], { stdio: 'pipe' }); }
-    catch (e) { err(`Sintassi non valida in ${f}: ${String(e.stderr || e.message).split('\n').slice(0, 4).join(' ')}`); }
-  }
+  // letto da stdin come modulo ES: così rileva anche "await" fuori da funzioni async
+  try { execFileSync('node', ['--input-type=module', '--check'], { input: leggi(f), stdio: ['pipe', 'pipe', 'pipe'] }); }
+  catch (e) { err(`Sintassi non valida in ${f}: ${String(e.stderr || e.message).split('\n').slice(0, 4).join(' ')}`); }
 }
 
 // 2. Import/export: ogni nome importato deve esistere nel modulo di origine

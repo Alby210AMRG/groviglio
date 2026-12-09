@@ -1711,6 +1711,15 @@ async function renderImpostazioni() {
         <div class="settings-section-title" data-accordion="aspetto">🎨 Aspetto</div>
 
         <div class="settings-item">
+          <div class="settings-item-icon">👤</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Il tuo nome</div>
+            <div class="settings-item-desc">Compare come autore delle note del diario nei ticket</div>
+          </div>
+          <div class="settings-item-ctrl"><input class="form-input" id="input-nome-utente" maxlength="40" placeholder="Es. Alberto" style="width:170px"></div>
+        </div>
+
+        <div class="settings-item">
           <div class="settings-item-icon">🌓</div>
           <div class="settings-item-info">
             <div class="settings-item-label">Tema</div>
@@ -2137,6 +2146,13 @@ function initAccordion() {
 }
 
 function setupImpostazioniListeners() {
+  // Nome utente (autore delle note)
+  const inNome = document.getElementById('input-nome-utente');
+  if (inNome) {
+    getImpostazione('nomeUtente', '').then(v => { inNome.value = v || ''; });
+    inNome.addEventListener('change', async () => { await setImpostazione('nomeUtente', inNome.value.trim()); (await import('./raccolte.js')).reimpostaNomeUtente(); mostraToast('👤 Nome salvato', 'success'); });
+  }
+
   // Tema
   document.querySelectorAll('.theme-opt').forEach(opt => {
     opt.addEventListener('click', async () => {

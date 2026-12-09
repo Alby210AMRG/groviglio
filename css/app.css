@@ -3246,7 +3246,7 @@ body {
   .rac-wrap { padding: 10px; }
   .rac-campi { grid-template-columns: 1fr; }
   .rac-d-voce { grid-template-columns: 1fr 32px; }
-  .rac-d-voce .rac-d-data { grid-column: 1 / -1; }
+  .rac-d-voce .rac-d-meta { grid-column: 1 / -1; flex-direction: row; align-items: center; }
   .rac-cerca { max-width: none; flex-basis: 100%; order: 5; }
   .rac-overlay { padding: 0; align-items: flex-end; }
   .rac-modale { max-height: 94vh; border-radius: 14px 14px 0 0; }
@@ -3479,3 +3479,10 @@ body {
 .reg-diag-riga span{color:var(--text-secondary);flex-shrink:0}
 .reg-diag-riga b{font-weight:600;text-align:right;overflow-wrap:anywhere}
 @media (max-width:700px){.reg-riga{grid-template-columns:24px 1fr}.reg-tipo,.reg-ora{grid-column:2}.reg-msg{grid-column:2}}
+
+/* ═══ 0.030 – dettaglio ticket ═══ */
+.rac-chiuso-badge{font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(80,200,120,.2);color:#59d98b;white-space:nowrap}
+.rac-m-piede{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rac-d-meta{display:flex;flex-direction:column;gap:4px;flex-shrink:0}
+.rac-d-chi{font-size:.72rem;color:var(--text-secondary);padding-left:2px;white-space:nowrap}
+.rac-campo-vis{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:var(--text-secondary);white-space:nowrap}

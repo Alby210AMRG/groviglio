@@ -120,6 +120,10 @@ async function caricaDefs() {
     if (!via.length) continue;
     r.campi = r.campi.filter(c => !via.includes(c.id)); r.colonne = (r.colonne || []).filter(id => !via.includes(id)); pulito = true;
   }
+  // “Done” e “OK” servono solo ad Anytype: li nascondo (una volta sola; si possono riattivare da ⚙️ Campi)
+  for (const r of _defs) for (const c of r.campi) {
+    if (c.nascosto === undefined && /^(done|ok)$/i.test(c.nome.trim())) { c.nascosto = true; r.colonne = (r.colonne || []).filter(id => id !== c.id); pulito = true; }
+  }
   if (pulito) await salvaDefs();
   _trk = { ...TRACKING_BASE, ...((await getImpostazione('trackingLink', null)) || {}) };
   if (!_defs.some(d => d.id === _correnteId)) _correnteId = _defs[0].id;
@@ -213,7 +217,7 @@ export async function renderRaccolte() {
   }
   righe.sort(confronta(r));
 
-  const colonne = (r.colonne || []).map(id => campo(r, id)).filter(Boolean);
+  const colonne = (r.colonne || []).map(id => campo(r, id)).filter(c => c && !c.nascosto);
   const visibili = righe.slice(0, _limite);
 
   const freccia = col => _sort.col === col ? (_sort.dir === 'asc' ? ' ▲' : ' ▼') : '';
@@ -266,13 +270,13 @@ export async function renderRaccolte() {
           <summary class="btn btn-secondary">☰ Colonne</summary>
           <div class="rac-colonne-menu">
             <div class="rac-m-info">Spunta le colonne da mostrare e ordinale con le frecce. Si salva da solo.</div>
-            ${(r.colonne || []).map(id => campo(r, id)).filter(Boolean).map((c, i, tutte) => `
+            ${(r.colonne || []).map(id => campo(r, id)).filter(c => c && !c.nascosto).map((c, i, tutte) => `
               <div class="rac-col-riga"><label><input type="checkbox" data-colonna="${esc(c.id)}" checked> ${esc(c.nome)}</label>
                 <span class="rac-col-frecce">
                   <button type="button" class="btn btn-ghost" data-su="${esc(c.id)}" ${i === 0 ? 'disabled' : ''} aria-label="Sposta a sinistra">▲</button>
                   <button type="button" class="btn btn-ghost" data-giu="${esc(c.id)}" ${i === tutte.length - 1 ? 'disabled' : ''} aria-label="Sposta a destra">▼</button>
                 </span></div>`).join('')}
-            ${r.campi.filter(c => !(r.colonne || []).includes(c.id)).map(c => `<div class="rac-col-riga"><label><input type="checkbox" data-colonna="${esc(c.id)}"> ${esc(c.nome)}</label></div>`).join('')}
+            ${r.campi.filter(c => !c.nascosto && !(r.colonne || []).includes(c.id)).map(c => `<div class="rac-col-riga"><label><input type="checkbox" data-colonna="${esc(c.id)}"> ${esc(c.nome)}</label></div>`).join('')}
           </div>
         </details>
         <button type="button" class="btn btn-secondary" data-azione="campi">⚙️ Campi</button>
@@ -484,7 +488,11 @@ function collegaEventi(cont, r) {
   cont.querySelectorAll('tbody tr').forEach(tr => {
     const id = tr.dataset.id;
     tr.querySelector('.rac-apri')?.addEventListener('click', () => apriTicket(id));
-    tr.querySelector('.rac-ok')?.addEventListener('change', async (e) => { await impostaCompletato(id, e.target.checked); renderRaccolte(); });
+    tr.querySelector('.rac-ok')?.addEventListener('change', async (e) => {
+      const v = e.target.checked, t = _cache.find(x => x.id === id)?.titolo || '';
+      if (!confermaStato(t, v)) { e.target.checked = !v; return; }          // annullato: la casella torna com'era
+      await impostaCompletato(id, v); renderRaccolte();
+    });
     tr.querySelectorAll('.rac-cella').forEach(td => td.addEventListener('click', (ev) => {
       if (ev.target.closest('a')) return;           // i link si aprono normalmente
       modificaCella(td, id, campo(r, td.dataset.campo));
@@ -526,7 +534,30 @@ async function eliminaVoce(r, c, o) {
   return true;
 }
 
+/* ─── Autore delle note: nome visualizzato dell'utente (impostazione “nomeUtente”) ─── */
+let _nomeUtente = null;
+export async function nomeUtente() {
+  if (_nomeUtente === null) _nomeUtente = (await getImpostazione('nomeUtente', '')) || '';
+  if (!_nomeUtente) {
+    const n = (prompt('Come ti chiami? Il nome comparirà come autore delle note del diario (puoi cambiarlo in Impostazioni).') || '').trim();
+    if (n) { _nomeUtente = n; await setImpostazione('nomeUtente', n); }
+  }
+  return _nomeUtente;
+}
+export function reimpostaNomeUtente() { _nomeUtente = null; }
+const oraIt = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }); };
+/** Nuova voce di diario: data, ora esatta e autore */
+async function nuovaVoceDiario(testo = '') {
+  const adesso = new Date().toISOString();
+  return { id: uid(), data: oggiISO(), testo, creato: adesso, ora: adesso, autore: await nomeUtente() };
+}
+
 /* ─── Salvataggi ──────────────────────────────────────────── */
+/** Chiede conferma prima di completare o riaprire un ticket */
+function confermaStato(titolo, valore) {
+  return confirm(valore ? `Segnare come COMPLETATO il ticket “${titolo}”?` : `Riaprire il ticket “${titolo}”?`);
+}
+
 async function impostaCompletato(id, valore) {
   await aggiornaElemento(id, { completato: valore, stato: valore ? 'fatto' : 'da_fare', chiusoIl: valore ? new Date().toISOString() : null, chiusoOrigine: valore ? 'app' : null });
   log(`Ticket ${valore ? 'completato' : 'riaperto'}`, 'sistema');
@@ -697,11 +728,11 @@ export async function apriTicket(id, nuovo = false) {
   m.innerHTML = `
     <div class="rac-m-testa">
       <input class="rac-m-titolo" id="rac-titolo" value="${esc(el.titolo)}" aria-label="Titolo">
+      <span class="rac-chiuso-badge" id="rac-badge" ${el.completato ? '' : 'hidden'}>✅ Completato</span>
       <button type="button" class="btn btn-ghost" data-azione="chiudi" aria-label="Chiudi">✕</button>
     </div>
     <div class="rac-m-corpo">
-      <label class="rac-m-ok"><input type="checkbox" id="rac-completato" ${el.completato ? 'checked' : ''}> Completato</label>
-      <div class="rac-campi">${r.campi.map(disegnaCampo).join('')}</div>
+      <div class="rac-campi">${r.campi.filter(c => !c.nascosto).map(disegnaCampo).join('')}</div>
 
       <div class="rac-diario">
         <div class="rac-diario-testa">
@@ -738,6 +769,7 @@ export async function apriTicket(id, nuovo = false) {
     </div>
     <div class="rac-m-piede">
       <button type="button" class="btn btn-danger" data-azione="elimina">🗑️ Elimina ticket</button>
+      ${nuovo ? '' : `<button type="button" class="btn ${el.completato ? 'btn-secondary' : 'btn-primary'}" data-azione="stato">${el.completato ? '↩️ Riapri ticket' : '✅ Segna come completato'}</button>`}
       <span class="rac-m-info">Creato il ${dataIt(el.createdAt)} · si salva da solo</span>
     </div>`;
 
@@ -746,7 +778,8 @@ export async function apriTicket(id, nuovo = false) {
     const voci = [...(el.diario || [])].sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.creato || '').localeCompare(a.creato || ''));
     m.querySelector('#rac-diario-lista').innerHTML = voci.length ? voci.map(d => `
       <div class="rac-d-voce" data-did="${esc(d.id)}">
-        <input type="date" class="form-input rac-d-data" value="${esc(d.data || '')}">
+        <div class="rac-d-meta"><input type="date" class="form-input rac-d-data" value="${esc(d.data || '')}">
+          ${d.ora ? `<span class="rac-d-chi" title="Scritto il ${esc(new Date(d.ora).toLocaleString('it-IT'))}">🕐 ${oraIt(d.ora)}${d.autore ? ` · ✍️ ${esc(d.autore)}` : ''}</span>` : ''}</div>
         <textarea class="form-input rac-d-testo" rows="1" placeholder="Cosa è successo?">${esc(d.testo || '')}</textarea>
         <button type="button" class="btn btn-ghost rac-d-del" aria-label="Elimina aggiornamento">✕</button>
       </div>`).join('') : '<div class="rac-pop-vuoto">Nessun aggiornamento. Premi “＋ aggiornamento” per scrivere il primo.</div>';
@@ -783,7 +816,7 @@ export async function apriTicket(id, nuovo = false) {
       return Array.isArray(v) ? v.map(lab).join(', ') : (c.tipo === 'selezione' ? lab(v) : (c.tipo === 'casella' ? 'Sì' : v));
     };
     const campi = r.campi.map(c => { const v = val(c); return v == null ? null : `- ${c.nome}: ${v}`; }).filter(Boolean).join('\n');
-    const diario = [...(el.diario || [])].sort((a, b) => (a.data || '').localeCompare(b.data || '')).map(d => `- ${d.data || ''}: ${d.testo || ''}`).join('\n');
+    const diario = [...(el.diario || [])].sort((a, b) => (a.data || '').localeCompare(b.data || '')).map(d => `- ${d.data || ''}${d.ora ? ' ' + oraIt(d.ora) : ''}${d.autore ? ' (' + d.autore + ')' : ''}: ${d.testo || ''}`).join('\n');
     return `TICKET: ${el.titolo}\nStato: ${el.completato ? 'chiuso/completato' : 'aperto'}\nCreato il: ${dataIt(el.createdAt)}\n\nCAMPI:\n${campi || '(nessuno)'}\n\nDESCRIZIONE:\n${el.descrizione || '(vuota)'}\n\nDIARIO (cronologico):\n${diario || '(vuoto)'}`;
   };
   /* Immagini del ticket: compresse prima di essere salvate */
@@ -831,7 +864,7 @@ export async function apriTicket(id, nuovo = false) {
         '<div class="rac-ai-msg-az"><button type="button" class="btn btn-ghost" data-copia>📄 Copia</button><button type="button" class="btn btn-ghost" data-diario>＋ Aggiungi al diario</button></div>';
       att.querySelector('[data-copia]').onclick = () => { navigator.clipboard?.writeText(ris); };
       att.querySelector('[data-diario]').onclick = async () => {
-        el.diario = [...(el.diario || []), { id: 'd' + Date.now().toString(36), data: oggiISO(), testo: ris, creato: new Date().toISOString() }];
+        el.diario = [...(el.diario || []), await nuovaVoceDiario(ris)];
         await aggiornaElemento(el.id, { diario: el.diario }); disegnaDiario();
       };
     } catch (e) {
@@ -855,7 +888,7 @@ export async function apriTicket(id, nuovo = false) {
     else alert('Imposta il Vettore e scrivi il numero di tracking. Se il vettore non ha un link, aggiungilo in Impostazioni › Link tracking.');
   });
   m.querySelector('[data-azione="agg"]').addEventListener('click', async () => {
-    el.diario = [...(el.diario || []), { id: uid(), data: oggiISO(), testo: '', creato: new Date().toISOString() }];
+    el.diario = [...(el.diario || []), await nuovaVoceDiario('')];
     await aggiornaElemento(el.id, { diario: el.diario });
     disegnaDiario();
     m.querySelector('.rac-d-voce .rac-d-testo')?.focus();      // la più recente è in cima
@@ -870,7 +903,14 @@ export async function apriTicket(id, nuovo = false) {
     el.titolo = e.target.value.trim() || 'Senza titolo';
     await aggiornaElemento(el.id, { titolo: el.titolo });
   });
-  m.querySelector('#rac-completato').addEventListener('change', e => { el.completato = e.target.checked; impostaCompletato(el.id, e.target.checked); });
+  m.querySelector('[data-azione="stato"]')?.addEventListener('click', async e => {
+    const b = e.currentTarget, nuovoStato = !el.completato;
+    if (!confermaStato(el.titolo, nuovoStato)) return;
+    el.completato = nuovoStato; await impostaCompletato(el.id, nuovoStato);
+    b.textContent = nuovoStato ? '↩️ Riapri ticket' : '✅ Segna come completato';
+    b.className = `btn ${nuovoStato ? 'btn-secondary' : 'btn-primary'}`;
+    m.querySelector('#rac-badge').hidden = !nuovoStato;
+  });
 
   m.querySelectorAll('[data-f]').forEach(inp => inp.addEventListener('change', async () => {
     const c = campo(r, inp.dataset.f);
@@ -912,6 +952,7 @@ function apriGestioneCampi() {
               <input class="form-input rac-campo-nome" value="${esc(c.nome)}">
               <select class="toolbar-select rac-campo-tipo-sel" data-tipo-campo title="Cambia il tipo del campo">${Object.entries(TIPI_CAMPO).map(([k, v]) => `<option value="${k}" ${k === c.tipo ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
               ${c.scadenza ? '<span class="rac-campo-tipo">alimenta la Dashboard</span>' : ''}
+              <label class="rac-campo-vis" title="Se spento, il campo non compare né nel ticket né nella tabella (i dati restano)"><input type="checkbox" data-vis ${c.nascosto ? '' : 'checked'}> visibile</label>
               <button type="button" class="btn btn-ghost" data-azione="del-campo" aria-label="Elimina campo">🗑️</button>
             </div>
             ${(c.tipo === 'selezione' || c.tipo === 'etichette') ? `
@@ -943,6 +984,11 @@ function apriGestioneCampi() {
         const persi = await convertiCampo(r, c, nuovo);
         if (persi) alert(`${persi} valori non erano convertibili e sono rimasti vuoti.`);
         disegna();
+      });
+      riga.querySelector('[data-vis]').addEventListener('change', async e => {
+        c.nascosto = !e.target.checked;
+        if (c.nascosto) r.colonne = (r.colonne || []).filter(x => x !== c.id);
+        await salvaDefs();
       });
       riga.querySelector('[data-azione="del-campo"]').addEventListener('click', async () => {
         if (!confirm(`Eliminare il campo “${c.nome}” da questa raccolta?`)) return;
