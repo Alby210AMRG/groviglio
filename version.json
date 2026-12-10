@@ -1,5 +1,5 @@
 {
-  "version": "0.036",
+  "version": "0.037",
   "date": "2026-12-10",
-  "changelog": "Cestino sincronizzato, Completato = Stato, dettaglio ticket con Dettagli a comparsa, sposta ticket, backup automatico (cartella + copie interne, ogni 7 giorni), stato in blocco, sincronizzazione nella Dashboard, correzione di \"Elimina filtrati\"."
+  "changelog": "Stato in blocco corretto (usa il flag Completato), icone app più grandi, icona ticket nelle scadenze, errore \"Spazio condiviso\" tolto, statistiche con intervallo di date, invio immediato alla chiusura della finestra."
 }

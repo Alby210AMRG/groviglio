@@ -268,7 +268,11 @@ export async function sincronizza() {
   const es = { scaricati: 0, inviati: 0, eliminati: 0, grandi: 0 };
   try {
     await token();
-    await aggiornaSpazio(false).catch(e => log('Spazio condiviso: ' + e.message, 'errore', 'sync'));
+    await aggiornaSpazio(false).catch(e => {
+      // Regole Firestore dello spazio condiviso non ancora pubblicate = spazio non in uso: non è un errore (se ne parla solo aprendo “Spazio condiviso”)
+      if (/permission|insufficient/i.test(e.message || '')) { _spazioT = Date.now(); stato.spazio = null; }
+      else log('Spazio condiviso: ' + e.message, 'errore', 'sync');
+    });
     const sid = stato.spazio?.id || null;
     let storicoIds = null;
     const idStorico = async () => storicoIds || (storicoIds = new Set((await (await import('./storico.js')).elencoStorico()).map(e => e.id)));
@@ -416,7 +420,11 @@ export async function initSync() {
   setHookAttivita(registraAttivita);
   _attivita = (await getImpostazione('attivitaCondivise', [])) || [];
   window.addEventListener('online', () => pianifica(1500));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pianifica(1500); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pianifica(1500);
+    // chiusura della finestra: provo a inviare subito le modifiche ancora in attesa (i dati locali sono già salvati)
+    else if (stato.uid && (stato.sporchi.length || stato.impSporche.length || stato.cestinoSporchi.length || Object.keys(stato.lapidi).length || Object.keys(stato.cestinoLapidi).length || stato.attivitaCoda.length)) sincronizza().catch(() => {});
+  });
   setInterval(() => { if (stato.uid) sincronizza().catch(() => {}); }, 3 * 60 * 1000);
   if (stato.uid) pianifica(2500);
   annuncia();

@@ -25,7 +25,7 @@ export const TIPO_ICONA_DEFAULT = {
 
 /** Restituisce l'icona da mostrare: custom → default tipo */
 export function getIcona(elemento) {
-  return elemento.icona || TIPO_ICONA_DEFAULT[elemento.tipo] || '📄';
+  return elemento.icona || (elemento.raccoltaId ? '🎫' : TIPO_ICONA_DEFAULT[elemento.tipo]) || '📄';
 }
 
 /**

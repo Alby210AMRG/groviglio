@@ -1271,7 +1271,7 @@ function apriSposta(el, da) {
 
 /* ═══════════════════════════════════════════════════════════
    STATO IN BLOCCO (0.036, una tantum)
-   Dove il campo “OK?” è spuntato → Stato = Completato; altrimenti → In lavorazione.
+   I ticket completati (casella spuntata in tabella) → Stato = Completato; tutti gli altri → In lavorazione.
    Si tocca solo il campo Stato: la data di modifica resta lo stesso giorno.
 ═══════════════════════════════════════════════════════════ */
 async function pianoStatoBlocco() {
@@ -1281,12 +1281,9 @@ async function pianoStatoBlocco() {
   for (const r of _defs) {
     const stato = r.campi.find(c => /^stato$/i.test(c.nome.trim()) && c.tipo === 'selezione');
     if (!stato) { piano.push({ r, nessunoStato: true, righe: [] }); continue; }
-    const ok = r.campi.find(c => /^ok\??$/i.test(c.nome.trim()));
-    const righe = tutti.filter(e => e.raccoltaId === r.id).map(e => {
-      const chiuso = ok ? !!e.campi?.[ok.id] : !!e.completato;
-      return { e, chiuso, attuale: e.campi?.[stato.id] };
-    });
-    piano.push({ r, stato, ok, righe });
+    // la fonte è il flag “Completato” del ticket (la casella in prima colonna), non il vecchio campo OK? di Anytype
+    const righe = tutti.filter(e => e.raccoltaId === r.id).map(e => ({ e, chiuso: !!e.completato, attuale: e.campi?.[stato.id] }));
+    piano.push({ r, stato, righe });
   }
   return piano;
 }
@@ -1294,18 +1291,18 @@ const trovaOpz = (campo, re) => campo.opzioni.find(o => re.test(norm(o.label)));
 
 export async function anteprimaStatoBlocco() {
   const piano = await pianoStatoBlocco();
-  let completati = 0, lavorazione = 0, daCambiare = 0; const note = [];
+  let completati = 0, lavorazione = 0, daCambiare = 0; const note = [], esC = [], esL = [];
   for (const p of piano) {
     if (p.nessunoStato) { note.push(`“${p.r.nome}”: nessun campo Stato, saltata`); continue; }
-    if (!p.ok) note.push(`“${p.r.nome}”: nessun campo OK?, uso il flag Completato del ticket`);
     const optC = trovaOpz(p.stato, /^completat[oa]$/), optL = trovaOpz(p.stato, /^in lavorazione$/);
     for (const x of p.righe) {
       x.chiuso ? completati++ : lavorazione++;
+      if ((x.chiuso ? esC : esL).length < 3) (x.chiuso ? esC : esL).push(x.e.titolo);
       const voluto = x.chiuso ? optC?.id : optL?.id;
       if (!voluto || x.attuale !== voluto) daCambiare++;
     }
   }
-  return { completati, lavorazione, daCambiare, note };
+  return { completati, lavorazione, daCambiare, note, esC, esL };
 }
 
 export async function applicaStatoBlocco() {

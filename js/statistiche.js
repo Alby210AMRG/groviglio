@@ -10,7 +10,7 @@ import { getElementiTutti, getImpostazione } from './db.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const GG = 864e5;
 const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
-let _raccolta = null, _periodo = '365';
+let _raccolta = null, _periodo = '365', _da = '', _a = '';
 
 const tCreato = e => Date.parse(e.createdAt || '') || 0;
 // Data di chiusura: certa solo se chiuso in Groviglio; per i ticket importati uso l'ultima voce del diario
@@ -35,8 +35,15 @@ export async function renderStatistiche() {
   const r = defs.find(d => d.id === _raccolta);
   const ora = Date.now();
   const tutti = (await getElementiTutti()).filter(e => e.raccoltaId === r.id);
-  const da = _periodo === 'tutto' ? 0 : ora - Number(_periodo) * GG;
-  const ticket = tutti.filter(e => tCreato(e) >= da);          // il periodo filtra per data di creazione
+  // il periodo filtra per data di creazione: ultimi N giorni, da sempre, oppure un intervallo scelto (Dal / Al)
+  let da = 0, a = Infinity;
+  if (_periodo === 'custom') { if (_da) da = Date.parse(_da + 'T00:00:00') || 0; if (_a) a = (Date.parse(_a + 'T23:59:59') || Infinity); }
+  else if (_periodo !== 'tutto') da = ora - Number(_periodo) * GG;
+  const ticket = tutti.filter(e => tCreato(e) >= da && tCreato(e) <= a);
+  const fmtD = t => new Date(t).toLocaleDateString('it-IT');
+  const primo = ticket.length ? Math.min(...ticket.map(tCreato)) : null, ultimo = ticket.length ? Math.max(...ticket.map(tCreato)) : null;
+  const intervalloTxt = (_periodo === 'custom' ? `scelto: ${_da ? 'dal ' + fmtD(da) : 'dall’inizio'} ${_a ? 'al ' + fmtD(a) : 'a oggi'}` : _periodo === 'tutto' ? 'tutti i ticket' : `dal ${fmtD(da)} a oggi`)
+    + (primo ? ` · ticket creati dal ${fmtD(primo)} al ${fmtD(ultimo)}` : '');
   const aperti = ticket.filter(e => !e.completato), chiusi = ticket.filter(e => e.completato);
   const durate = chiusi.filter(chiusuraNota).map(e => Math.max(0, giorni(tChiuso(e) - tCreato(e))));
   const chiusi30 = tutti.filter(e => chiusuraNota(e) && tChiuso(e) >= ora - 30 * GG).length;
@@ -81,8 +88,14 @@ export async function renderStatistiche() {
     <div class="st-barra">
       <select class="form-input" id="st-raccolta">${defs.map(d => `<option value="${esc(d.id)}"${d.id === r.id ? ' selected' : ''}>${esc((d.icona || '') + ' ' + d.nome)}</option>`).join('')}</select>
       <label class="rac-kb-campo">Ticket creati
-        <select class="form-input" id="st-periodo">${[['30', 'negli ultimi 30 giorni'], ['90', 'negli ultimi 90 giorni'], ['365', 'nell’ultimo anno'], ['tutto', 'da sempre']].map(([v, l]) => `<option value="${v}"${v === _periodo ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        <select class="form-input" id="st-periodo">${[['30', 'negli ultimi 30 giorni'], ['90', 'negli ultimi 90 giorni'], ['365', 'nell’ultimo anno'], ['tutto', 'da sempre'], ['custom', 'in un intervallo di date…']].map(([v, l]) => `<option value="${v}"${v === _periodo ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>
+    ${_periodo === 'custom' ? `<div class="st-barra st-intervallo">
+      <label class="rac-kb-campo">Dal <input type="date" class="form-input" id="st-da" value="${esc(_da)}"></label>
+      <label class="rac-kb-campo">Al <input type="date" class="form-input" id="st-a" value="${esc(_a)}"></label>
+      <button type="button" class="btn btn-ghost" id="st-ultimo-mese">Ultimo mese</button>
+      <button type="button" class="btn btn-ghost" id="st-quest-anno">Quest’anno</button></div>` : ''}
+    <div class="st-nota st-intervallo-txt">📅 Periodo ${intervalloTxt}</div>
     <div class="st-kpi">
       <div><b>${ticket.length}</b><span>ticket nel periodo</span></div>
       <div><b>${aperti.length}</b><span>aperti</span></div>
@@ -101,5 +114,13 @@ export async function renderStatistiche() {
     <p class="st-nota">⌀ = tempo medio di chiusura. Barre: blu = aperti, verde = chiusi. I tempi usano la data di chiusura registrata da Groviglio; per i ticket importati si usa l’ultima voce del diario; quelli senza una data attendibile non entrano nelle medie. Dopo una nuova importazione da Anytype le date di creazione vengono ricalcolate.</p>
   </div>`;
   cont.querySelector('#st-raccolta').addEventListener('change', e => { _raccolta = e.target.value; renderStatistiche(); });
-  cont.querySelector('#st-periodo').addEventListener('change', e => { _periodo = e.target.value; renderStatistiche(); });
+  cont.querySelector('#st-periodo').addEventListener('change', e => {
+    _periodo = e.target.value;
+    if (_periodo === 'custom' && !_da && !_a) { _a = new Date().toISOString().slice(0, 10); _da = new Date(Date.now() - 30 * GG).toISOString().slice(0, 10); }
+    renderStatistiche();
+  });
+  cont.querySelector('#st-da')?.addEventListener('change', e => { _da = e.target.value; renderStatistiche(); });
+  cont.querySelector('#st-a')?.addEventListener('change', e => { _a = e.target.value; renderStatistiche(); });
+  cont.querySelector('#st-ultimo-mese')?.addEventListener('click', () => { _a = new Date().toISOString().slice(0, 10); _da = new Date(Date.now() - 30 * GG).toISOString().slice(0, 10); renderStatistiche(); });
+  cont.querySelector('#st-quest-anno')?.addEventListener('click', () => { _da = new Date().getFullYear() + '-01-01'; _a = new Date().toISOString().slice(0, 10); renderStatistiche(); });
 }

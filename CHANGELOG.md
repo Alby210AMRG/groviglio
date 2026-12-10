@@ -5,6 +5,16 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.037
+- **Stato in blocco** corretto: la fonte è il flag "Completato" del ticket (la casella in tabella), non il campo OK? di Anytype; l'anteprima mostra anche qualche esempio per gruppo
+- **Icona dell'app** più grande nella barra delle applicazioni: icone ritagliate senza margini (`app-*.png`) e versioni "maskable" separate. Windows può impiegare un po' ad aggiornarla: se resta piccola, disinstalla e reinstalla l'app
+- I ticket nelle scadenze della Dashboard hanno l'icona 🎫 (prima ✅ dei task)
+- Tolto l'errore "Spazio condiviso: Missing or insufficient permissions" quando non usi lo spazio condiviso
+- **Statistiche ticket**: periodo "in un intervallo di date…" (Dal / Al) e riga con il periodo effettivo
+- Alla chiusura della finestra le modifiche ancora in attesa vengono inviate subito a Firebase
+
+---
+
 ## 0.036
 - **Cestino** (menu, sopra Registro): ogni elemento eliminato (ticket, task, note, idee, progetti, eventi) resta qui per N giorni (Impostazioni › Backup e ripristino, default 30) e si può ripristinare. Con Firebase collegato il cestino è sincronizzato: ciò che elimini su un dispositivo compare nel cestino degli altri e un ripristino vale per tutti. Per gli elementi condivisi ripristina o svuota solo l'amministratore
 - **Completato = Stato**: "Segna come completato", la casella in tabella e il Kanban impostano Stato = Completato (l'opzione viene creata se manca); riaprendo il ticket torna "In lavorazione"; scegliere Stato = Completato chiude il ticket

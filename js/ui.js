@@ -1968,7 +1968,7 @@ async function renderImpostazioni() {
           <div class="settings-item-icon">🔄</div>
           <div class="settings-item-info">
             <div class="settings-item-label">Stato in blocco (una tantum)</div>
-            <div class="settings-item-desc">Ticket con “OK?” spuntato → Stato <strong>Completato</strong>; tutti gli altri → <strong>In lavorazione</strong>. Prima ti mostro quanti cambiano e ti chiedo di scaricare un backup.</div>
+            <div class="settings-item-desc">Ticket completati (casella spuntata in tabella) → Stato <strong>Completato</strong>; tutti gli altri → <strong>In lavorazione</strong>. Prima ti mostro quanti cambiano e ti chiedo di scaricare un backup.</div>
           </div>
           <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-stato-blocco">🔄 Prepara</button></div>
         </div>
@@ -2443,7 +2443,7 @@ function setupImpostazioniListeners() {
     try {
       const r = await import('./raccolte.js'); const a = await r.anteprimaStatoBlocco();
       if (!a.daCambiare) { alert('Nessun ticket da cambiare: lo Stato è già coerente con “OK?”.' + (a.note.length ? '\n\n' + a.note.join('\n') : '')); return; }
-      if (!confirm(`Stato in blocco\n\n• ${a.completati} ticket con OK? spuntato → Completato\n• ${a.lavorazione} ticket senza OK? → In lavorazione\n• ${a.daCambiare} ticket cambieranno davvero\n${a.note.length ? '\n' + a.note.join('\n') + '\n' : ''}\nContinuando scarico prima un backup completo. Proseguire?`)) return;
+      if (!confirm(`Stato in blocco\n\n• ${a.completati} ticket completati → Completato\n   es. ${a.esC.join(', ') || '—'}\n• ${a.lavorazione} ticket non completati → In lavorazione\n   es. ${a.esL.join(', ') || '—'}\n• ${a.daCambiare} ticket cambieranno davvero\n${a.note.length ? '\n' + a.note.join('\n') + '\n' : ''}\nControlla che i numeri e gli esempi siano giusti. Continuando scarico prima un backup completo. Proseguire?`)) return;
       const m = await import('./backup.js'); const es = await m.backupAutomaticoOra();
       const copie = await m.elencoCopie(); if (copie[0]) await m.scaricaCopia(copie[0].id);
       const n = await r.applicaStatoBlocco();
