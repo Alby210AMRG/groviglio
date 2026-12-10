@@ -1746,6 +1746,7 @@ async function renderImpostazioni() {
   const backupModo    = await getImpostazione('backupModo', 'notifica');
   const cestinoGiorni = await getImpostazione('cestinoGiorni', 30);
   const registroGiorni = await getImpostazione('registroGiorni', 90);
+  const aiTicketGiorni = await getImpostazione('aiTicketGiorni', 30);
   const temaSalvato   = await getImpostazione('tema', 'dark');
   const tema          = temaSalvato === 'light' ? 'light' : 'dark';   // dracula e altri vecchi temi -> scuro
   const fontSize      = await getImpostazione('fontSize', '1x');
@@ -1806,6 +1807,19 @@ async function renderImpostazioni() {
       <!-- AI -->
       <div class="settings-section">
         <div class="settings-section-title" data-accordion="ai">🤖 Intelligenza Artificiale</div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">🎫</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Ticket visibili all'AI</div>
+            <div class="settings-item-desc">Nella chat con 📖 Appunti attivo l'AI vede tutti i ticket aperti e i completati degli ultimi giorni scelti qui (al massimo i 200 più recenti, una riga ciascuno: numero d'ordine, stato, campi, ultima nota). Più giorni = più contesto, risposte più lente e costose.</div>
+          </div>
+          <div class="settings-item-ctrl">
+            <select class="toolbar-select" id="sel-ai-ticket" style="padding:6px 12px">
+              ${[[-1, 'Nessun ticket'], [0, 'Solo gli aperti'], [7, 'Aperti + completati 7 gg'], [30, 'Aperti + completati 30 gg'], [90, 'Aperti + completati 90 gg'], [180, 'Aperti + completati 180 gg'], [365, 'Aperti + completati 1 anno']].map(([v, l]) => `<option value="${v}" ${aiTicketGiorni == v ? 'selected' : ''}>${l}</option>`).join('')}
+            </select>
+          </div>
+        </div>
 
         <div class="settings-item">
           <div class="settings-item-icon">🧠</div>
@@ -2425,6 +2439,10 @@ function setupImpostazioniListeners() {
   });
 
   // Cestino: giorni di conservazione
+  document.getElementById('sel-ai-ticket')?.addEventListener('change', async e => {
+    await setImpostazione('aiTicketGiorni', parseInt(e.target.value));
+    mostraToast('Ticket visibili all\'AI aggiornati', 'info');
+  });
   document.getElementById('sel-registro-giorni')?.addEventListener('change', async e => {
     await (await import('./logger.js')).setRegistroGiorni(parseInt(e.target.value));
     mostraToast('Conservazione del registro aggiornata', 'info');

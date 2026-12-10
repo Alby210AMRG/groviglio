@@ -15,7 +15,7 @@ let _raccolta = null, _periodo = '365', _da = '', _a = '';
 const tCreato = e => Date.parse(e.createdAt || '') || 0;
 // Data di chiusura: certa solo se chiuso in Groviglio; per i ticket importati uso l'ultima voce del diario
 // (la “ultima modifica” di Anytype cambia anche per semplici ritocchi). Senza data attendibile → 0 (escluso dalle medie).
-const tChiuso = e => {
+export const tChiuso = e => {
   if (e.chiusoOrigine === 'app' && e.chiusoIl) return Date.parse(e.chiusoIl) || 0;
   const dd = (e.diario || []).map(d => Date.parse(d.data || '') || 0).filter(Boolean);
   if (dd.length) return Math.max(...dd);

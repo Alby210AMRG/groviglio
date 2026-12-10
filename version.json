@@ -1,5 +1,5 @@
 {
-  "version": "0.038",
+  "version": "0.039",
   "date": "2026-12-10",
-  "changelog": "Menu Colonne con tutte le colonne (anche Titolo e date), tolto \"Elimina i visibili\", backup automatico senza popup, registro con conservazione e più eventi, ricerca dei task, AI con i dettagli dei task"
+  "changelog": "L'AI vede i ticket aperti e i completati negli ultimi N giorni (impostabile)"
 }

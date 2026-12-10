@@ -124,6 +124,7 @@ async function chiamaAI(testo) {
   let contescoTxt = buildContesto();
   if (_usaAppunti) {                                   // il calendario (compleanni, eventi, scadenze) fa parte dei dati dell'utente
     try { const cal = await (await import('./calendario.js')).testoCalendario(); if (cal) contescoTxt += `\n\n${cal}`; } catch (_) { /* senza calendario si risponde lo stesso */ }
+    try { const tk = await testoTicketAI(); if (tk) contescoTxt += `\n\n${tk}`; } catch (e) { log('AI: elenco ticket non disponibile: ' + e.message, 'errore'); }
   }
   const storico = await getStoricoChatSessione(_sessione);
   // Ultimi 10 messaggi per non sforare il contesto
@@ -140,6 +141,44 @@ async function chiamaAI(testo) {
 }
 
 /* ─── System prompt contestuale ──────────────────────────── */
+/**
+ * Ticket per l'AI (0.039): tutti gli aperti + i completati negli ultimi N giorni (impostazione “aiTicketGiorni”:
+ * -1 = nessun ticket, 0 = solo aperti, N = aperti + completati da meno di N giorni). Una riga compatta per ticket,
+ * al massimo 200 (i più recenti), così la risposta resta veloce e il costo contenuto.
+ */
+const MAX_TICKET_AI = 200;
+export async function testoTicketAI() {
+  const giorni = Number(await getImpostazione('aiTicketGiorni', 30));
+  if (!Number.isFinite(giorni) || giorni < 0) return '';
+  const { getElementiTutti } = await import('./db.js');
+  const { tChiuso } = await import('./statistiche.js');
+  const raccolte = (await getImpostazione('raccolte', [])) || [];
+  const limite = Date.now() - giorni * 86400000;
+  const quando = e => tChiuso(e) || Date.parse(e.updatedAt || '') || 0;
+  const tutti = (await getElementiTutti()).filter(e => e.raccoltaId);
+  const scelti = tutti.filter(e => !e.completato || (giorni > 0 && quando(e) >= limite))
+    .sort((a, b) => (a.completato - b.completato) || (Date.parse(b.updatedAt || '') - Date.parse(a.updatedAt || '')));
+  if (!scelti.length) return '';
+  const aperti = scelti.filter(e => !e.completato).length;
+  const mostrati = scelti.slice(0, MAX_TICKET_AI);
+  const dt = v => v ? String(v).slice(0, 10) : '';
+  const righe = mostrati.map(e => {
+    const r = raccolte.find(x => x.id === e.raccoltaId);
+    const campi = (r?.campi || []).filter(c => !c.nascosto).map(c => {
+      let v = e.campi?.[c.id]; if (v == null || v === '' || v === false || (Array.isArray(v) && !v.length)) return null;
+      const lab = x => (c.opzioni || []).find(o => o.id === x)?.label ?? x;
+      v = Array.isArray(v) ? v.map(lab).join('/') : (v === true ? 'sì' : lab(v));
+      return `${c.nome}=${String(v).slice(0, 50)}`;
+    }).filter(Boolean).slice(0, 8);
+    const nota = (e.diario || []).slice(-1)[0];
+    return `- ${e.titolo} · ${e.completato ? `completato ${dt(new Date(quando(e)).toISOString())}` : 'APERTO'}${r ? ` · ${r.nome}` : ''}` +
+      (e.scadenza ? ` · scadenza ${dt(e.scadenza)}` : '') + (campi.length ? ` · ${campi.join('; ')}` : '') +
+      (nota?.testo ? ` · ultima nota: ${String(nota.testo).replace(/\s+/g, ' ').slice(0, 100)}` : '');
+  });
+  const intest = `## TICKET (${aperti} aperti` + (giorni > 0 ? ` + completati negli ultimi ${giorni} giorni` : '') + `${scelti.length > mostrati.length ? `; mostrati i ${mostrati.length} più recenti su ${scelti.length}` : ''}):`;
+  return intest + '\n' + righe.join('\n');
+}
+
 /** Per i task (non per i ticket) aggiungo stato, assegnatario, scadenza, attività e commenti: senza questi l'AI vedeva solo titolo e descrizione */
 function dettagliTask(el) {
   if (el.tipo !== 'task' || el.raccoltaId) return '';

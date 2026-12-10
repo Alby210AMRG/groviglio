@@ -5,6 +5,11 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.039
+- **AI e ticket**: nella chat l'AI vede tutti i ticket aperti più i completati negli ultimi N giorni, con N scelto in Impostazioni › Intelligenza Artificiale › "Ticket visibili all'AI" (nessuno, solo aperti, 7/30/90/180 giorni, 1 anno; predefinito 30). Una riga per ticket, al massimo i 200 più recenti
+
+---
+
 ## 0.038
 - **Colonne** dei ticket: il menu mostra tutte le colonne visibili, comprese Creato e Ultima modifica, e le frecce ▲▼ le spostano davvero (scambio con la colonna visibile vicina). Il Titolo resta sempre prima
 - Tolto il pulsante **"Elimina i N visibili"** (si elimina solo dal dettaglio del ticket); "Azzera filtri" ha l'aspetto degli altri pulsanti
