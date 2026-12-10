@@ -18,6 +18,7 @@ import {
   scriviElementoGrezzo, eliminaElementoGrezzo, setImpostazioneGrezza, setUtenteSync, setHookAttivita,
 } from './db.js';
 import { log } from './logger.js';
+import { setHookCestinoSync, voceCestino, idCestino, applicaVoceRemota, togliVoceRemota } from './cestino.js';
 
 /* Configurazione del progetto Firebase: la inserisce ogni utente nelle Impostazioni (non è scritta nel codice).
    Viene salvata solo su questo dispositivo (impostazione locale 'syncConfig'). */
@@ -29,6 +30,7 @@ const PAGINA = 500, BLOCCO = 200;
 
 let stato = { attivitaCoda: [], aperture: {}, email: null, uid: null, refresh: null, lastPull: { elementi: null, impostazioni: null, s_elementi: null, s_impostazioni: null, s_attivita: null },
   sporchi: [], impSporche: [], lapidi: {}, impT: {}, dim: {}, ultimaSync: null, errore: null, grandi: 0,
+  cestinoSporchi: [], cestinoLapidi: {}, cestinoInit: false,   // 0.036: il Cestino viaggia come gli elementi
   spazio: null,      // spazio condiviso: { id, nome, admin:[email], membri:[email] }
   dove: {} };        // id → 'p' (privato) | 's' (condiviso): dove sta l'ultima copia inviata
 let _attivita = [];   // registro attività condiviso (copia locale, max 500)
@@ -71,6 +73,17 @@ function modificaLocale(tipo, id) {
     stato.lapidi[id] = { t: Date.now(), s: dove }; stato.sporchi = stato.sporchi.filter(x => x !== id);
   }
   else if (tipo === 'imp') { if (!CHIAVI_IMPOSTAZIONI.has(id)) return; if (!stato.impSporche.includes(id)) stato.impSporche.push(id); }
+  salvaStato(); pianifica(8000);
+}
+/* ─── Cestino sincronizzato (0.036) ───────────────────────────── */
+function cestinoLocale(ev) {
+  if (!stato.uid) return;
+  if (ev.tipo === 'put') { delete stato.cestinoLapidi[ev.id]; if (!stato.cestinoSporchi.includes(ev.id)) stato.cestinoSporchi.push(ev.id); }
+  else for (const { id, s } of ev.voci || []) {
+    stato.cestinoSporchi = stato.cestinoSporchi.filter(x => x !== id);
+    if (s === 's' && !isAdmin()) continue;                    // nello spazio condiviso toglie le voci solo l'amministratore
+    stato.cestinoLapidi[id] = { t: Date.now(), s };
+  }
   salvaStato(); pianifica(8000);
 }
 /* ─── Registro attività condiviso: chi ha fatto cosa sugli elementi condivisi ─── */
@@ -130,7 +143,7 @@ export async function accedi(email, password) {
   } catch (e) { throw new Error(messaggioAuth(e.codice || e.message)); }
 }
 export async function esci() {
-  stato = { ...stato, email: null, uid: null, refresh: null, sporchi: [], impSporche: [], lapidi: {}, errore: null, ultimaSync: null, spazio: null };
+  stato = { ...stato, email: null, uid: null, refresh: null, sporchi: [], impSporche: [], lapidi: {}, cestinoSporchi: [], cestinoLapidi: {}, cestinoInit: false, errore: null, ultimaSync: null, spazio: null };
   setUtenteSync(null); _id = null; _scade = 0; salvaStato(); annuncia();
 }
 async function token() {
@@ -301,6 +314,19 @@ export async function sincronizza() {
         });
         if (nuove) { _attivita.sort((a, b) => String(b.q).localeCompare(String(a.q))); _attivita = _attivita.slice(0, 500); setImpostazioneGrezza('attivitaCondivise', _attivita).catch(() => {}); document.dispatchEvent(new CustomEvent('attivita-cambiata')); }
       }
+      await scarica(sc, 'cestino', async (id, j, t, del) => {
+        if (del) {
+          if (stato.cestinoSporchi.includes(id)) return;                  // ho una voce più recente ancora da inviare: la lapide è vecchia
+          const mia = await voceCestino(id);
+          if (!mia || (Date.parse(mia.eliminatoIl) || 0) <= t) await togliVoceRemota(id);
+          return;
+        }
+        if (stato.cestinoLapidi[id]) return;                              // l'ho appena tolto io
+        let v; try { v = JSON.parse(j); } catch (_) { return; }
+        if (await getElemento(v?.id)) return;                             // l'elemento è già tornato nel Live: non serve nel cestino
+        if (sc === 's') v.elemento.spazio = sid;
+        if (await applicaVoceRemota(v)) es.scaricati++;
+      });
       await scarica(sc, 'impostazioni', async (chiave, j, t) => {
         const k = chiaveLP(sc, chiave);
         if (!CHIAVI_IMPOSTAZIONI.has(chiave) || (sc === 's' && chiave !== 'raccolte' && chiave !== 'taskCampi') || t <= (stato.impT[k] || 0)) return;
@@ -331,6 +357,16 @@ export async function sincronizza() {
       if (prima && prima !== dest && !(prima === 's' && !isAdmin())) scritture.push(scritturaDoc(prima, 'elementi', id, '', Date.now(), true));
       scritture.push(scritturaDoc(dest, 'elementi', id, j, Date.parse(el.updatedAt) || Date.now(), false)); inviatiEl.push([id, j.length, dest]);
     }
+    if (!stato.cestinoInit) { for (const id of await idCestino()) if (!stato.cestinoSporchi.includes(id)) stato.cestinoSporchi.push(id); stato.cestinoInit = true; }   // primo invio del cestino già presente
+    const cestinoInviati = [];
+    for (const id of [...stato.cestinoSporchi]) {
+      const v = await voceCestino(id); if (!v) { stato.cestinoSporchi = stato.cestinoSporchi.filter(x => x !== id); continue; }
+      const dest = v.elemento?.spazio ? (v.elemento.spazio === sid ? 's' : null) : 'p';
+      const j = JSON.stringify(v);
+      if (!dest || new Blob([j]).size > MAX_DOC) { stato.cestinoSporchi = stato.cestinoSporchi.filter(x => x !== id); continue; }   // troppo grande o spazio non accessibile: resta locale
+      scritture.push(scritturaDoc(dest, 'cestino', id, j, Date.parse(v.eliminatoIl) || Date.now(), false)); cestinoInviati.push(id);
+    }
+    for (const [id, L] of Object.entries(stato.cestinoLapidi)) { if (L.s === 's' && !sid) continue; scritture.push(scritturaDoc(L.s, 'cestino', id, '', L.t, true)); }
     if (sid) for (const r of stato.attivitaCoda) scritture.push(scritturaDoc('s', 'attivita', r.id, JSON.stringify(r), Date.parse(r.q) || Date.now(), false));
     const nCoda = stato.attivitaCoda.length;
     for (const [id, v] of Object.entries(stato.lapidi)) { const L = typeof v === 'number' ? { t: v, s: 'p' } : v; if (L.s === 's' && !sid) continue; scritture.push(scritturaDoc(L.s, 'elementi', id, '', L.t, true)); }
@@ -355,6 +391,8 @@ export async function sincronizza() {
     stato.impSporche = stato.impSporche.filter(k => !inviatiImp.some(([x]) => x === k));
     for (const id of Object.keys(stato.lapidi)) { delete stato.dim[id]; delete stato.dove[id]; }
     stato.lapidi = {};
+    stato.cestinoSporchi = stato.cestinoSporchi.filter(id => !cestinoInviati.includes(id));
+    stato.cestinoLapidi = Object.fromEntries(Object.entries(stato.cestinoLapidi).filter(([, L]) => L.s === 's' && !sid));
     if (sid) stato.attivitaCoda = stato.attivitaCoda.slice(nCoda);
 
     stato.ultimaSync = new Date().toISOString(); stato.errore = null;
@@ -374,6 +412,7 @@ export async function initSync() {
   FB = await getImpostazione('syncConfig', null);
   if (!FB && stato.uid) { stato = { ...stato, uid: null, email: null, refresh: null }; }   // collegato con la vecchia versione: serve la configurazione
   setHookModifica(modificaLocale);
+  setHookCestinoSync(cestinoLocale);
   setHookAttivita(registraAttivita);
   _attivita = (await getImpostazione('attivitaCondivise', [])) || [];
   window.addEventListener('online', () => pianifica(1500));

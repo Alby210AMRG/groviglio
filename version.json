@@ -1,5 +1,5 @@
 {
   "version": "0.036",
   "date": "2026-12-10",
-  "changelog": "Cestino per tutto, dettaglio ticket con Dettagli a comparsa, sposta ticket tra raccolte, backup automatico (cartella + copie interne, ogni 7 giorni), stato in blocco, sincronizzazione nella Dashboard, correzione di \"Elimina filtrati\"."
+  "changelog": "Cestino sincronizzato, Completato = Stato, dettaglio ticket con Dettagli a comparsa, sposta ticket, backup automatico (cartella + copie interne, ogni 7 giorni), stato in blocco, sincronizzazione nella Dashboard, correzione di \"Elimina filtrati\"."
 }

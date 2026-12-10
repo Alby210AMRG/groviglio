@@ -584,17 +584,46 @@ function confermaStato(titolo, valore) {
   return confirm(valore ? `Segnare come COMPLETATO il ticket “${titolo}”?` : `Riaprire il ticket “${titolo}”?`);
 }
 
+/* “Completato” e il campo Stato sono la stessa cosa (0.036): segnare un ticket completato imposta Stato = Completato,
+   riaprirlo lo porta a In lavorazione, e scegliere Stato = Completato (o un altro stato) chiude (o riapre) il ticket. */
+const RE_COMPLETATO = /^completat[oa]$/i, RE_LAVORAZIONE = /^in lavorazione$/i;
+const campoStatoDi = r => r?.campi.find(c => /^stato$/i.test(c.nome.trim()) && c.tipo === 'selezione');
+async function opzioneStato(r, st, re, etichetta, colore) {
+  let o = st.opzioni.find(x => re.test(String(x.label).trim()));
+  if (!o) { o = { id: uid(), label: etichetta, colore }; st.opzioni.push(o); await salvaDefs(); }
+  return o;
+}
+const modChiusura = valore => ({ completato: valore, stato: valore ? 'fatto' : 'da_fare', chiusoIl: valore ? new Date().toISOString() : null, chiusoOrigine: valore ? 'app' : null });
+
 async function impostaCompletato(id, valore) {
-  await aggiornaElemento(id, { completato: valore, stato: valore ? 'fatto' : 'da_fare', chiusoIl: valore ? new Date().toISOString() : null, chiusoOrigine: valore ? 'app' : null });
+  const el = await getElemento(id);
+  const r = _defs.find(d => d.id === el?.raccoltaId), st = campoStatoDi(r);
+  const mod = modChiusura(valore);
+  if (st) {
+    if (valore) mod.campi = { ...(el.campi || {}), [st.id]: (await opzioneStato(r, st, RE_COMPLETATO, 'Completato', 4)).id };
+    else {
+      const attuale = st.opzioni.find(x => x.id === el.campi?.[st.id]);
+      if (!attuale || RE_COMPLETATO.test(String(attuale.label).trim())) mod.campi = { ...(el.campi || {}), [st.id]: (await opzioneStato(r, st, RE_LAVORAZIONE, 'In lavorazione', 2)).id };
+    }
+  }
+  await aggiornaElemento(id, mod);
   log(`Ticket ${valore ? 'completato' : 'riaperto'}`, 'sistema');
 }
 
+/** Ritorna true se il valore scelto ha cambiato anche lo stato di chiusura del ticket */
 async function impostaCampo(id, c, valore) {
   const el = await getElemento(id);
   const campi = { ...(el.campi || {}), [c.id]: valore };
   const mod = { campi };
   if (c.scadenza) mod.scadenza = valore || null;       // "Entro il" alimenta la Dashboard
+  let cambiaChiusura = false;
+  if (/^stato$/i.test(c.nome.trim()) && c.tipo === 'selezione') {
+    const o = c.opzioni.find(x => x.id === valore);
+    const chiude = !!o && RE_COMPLETATO.test(String(o.label).trim());
+    if (chiude !== !!el.completato && (chiude || valore)) { Object.assign(mod, modChiusura(chiude)); cambiaChiusura = true; }
+  }
   await aggiornaElemento(id, mod);
+  return cambiaChiusura;
 }
 
 async function nuovoTicket() {
@@ -956,13 +985,12 @@ export async function apriTicket(id, nuovo = false) {
     el.titolo = e.target.value.trim() || 'Senza titolo';
     await aggiornaElemento(el.id, { titolo: el.titolo });
   });
+  const rinfresca = async () => { const aperto = m.querySelector('#rac-dettagli')?.open; await apriTicket(el.id); if (aperto) document.querySelector('#rac-dettagli')?.setAttribute('open', ''); };
   m.querySelector('[data-azione="stato"]')?.addEventListener('click', async e => {
     const b = e.currentTarget, nuovoStato = !el.completato;
     if (!confermaStato(el.titolo, nuovoStato)) return;
     el.completato = nuovoStato; await impostaCompletato(el.id, nuovoStato);
-    b.textContent = nuovoStato ? '↩️ Riapri ticket' : '✅ Segna come completato';
-    b.className = `btn ${nuovoStato ? 'btn-secondary' : 'btn-primary'}`;
-    m.querySelector('#rac-badge').hidden = !nuovoStato;
+    await rinfresca();                           // aggiorna anche il campo Stato mostrato nei Dettagli
   });
 
   m.querySelectorAll('[data-f]').forEach(inp => inp.addEventListener('change', async () => {
@@ -975,7 +1003,7 @@ export async function apriTicket(id, nuovo = false) {
     const c = campo(r, b.dataset.scelta);
     apriPopover(b, c, el.campi?.[c.id], async (nuovo) => {
       el.campi = { ...(el.campi || {}), [c.id]: nuovo };
-      await impostaCampo(el.id, c, nuovo);
+      if (await impostaCampo(el.id, c, nuovo)) { await rinfresca(); return; }
       b.innerHTML = htmlCella(c, el);
     });
   }));

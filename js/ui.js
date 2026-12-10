@@ -1882,7 +1882,7 @@ async function renderImpostazioni() {
           <div class="settings-item-icon">🗑️</div>
           <div class="settings-item-info">
             <div class="settings-item-label">Cestino: giorni di conservazione</div>
-            <div class="settings-item-desc">Gli elementi eliminati restano nel Cestino (menu a sinistra) per questo tempo, poi spariscono. Il cestino è solo su questo dispositivo.</div>
+            <div class="settings-item-desc">Gli elementi eliminati restano nel Cestino (menu a sinistra) per questo tempo, poi spariscono. Con Firebase collegato il cestino si sincronizza tra i dispositivi.</div>
           </div>
           <div class="settings-item-ctrl">
             <select class="toolbar-select" id="sel-cestino-giorni" style="padding:6px 12px">

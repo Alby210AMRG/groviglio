@@ -2,8 +2,8 @@
    Groviglio – cestino.js (0.036)
    Ogni elemento eliminato (ticket, task, note, idee, progetti, eventi…)
    finisce qui per N giorni prima della cancellazione definitiva.
-   • Archivio locale separato (IndexedDB "GroviglioCestino"): resta su questo
-     dispositivo, non viene sincronizzato né incluso nel backup JSON.
+   • Archivio locale separato (IndexedDB "GroviglioCestino"), non incluso nel backup JSON;
+     con Firebase collegato viaggia come gli elementi (collezione 'cestino', privata o dello spazio condiviso).
    • Impostazione 'cestinoGiorni' (0 = niente cestino, default 30).
    • Ripristino: rimette l'elemento nel database e lo segnala alla sincronizzazione.
    ============================================================ */
@@ -11,6 +11,10 @@ import { getImpostazione, setImpostazione, setHookCestino, ripristinaElemento, g
 import { log } from './logger.js';
 
 const NOME_DB = 'GroviglioCestino';
+/* La sincronizzazione (sync.js) si aggancia qui: { tipo:'put', id } oppure { tipo:'del', voci:[{id, s:'p'|'s'}] } */
+let _hookSync = null;
+export const setHookCestinoSync = f => { _hookSync = f; };
+const avvisa = ev => { try { _hookSync && _hookSync(ev); } catch (_) { /* la sync non deve bloccare il cestino */ } };
 export const GIORNI_STANDARD = 30;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -39,6 +43,27 @@ async function mettiNelCestino(el) {
     tx.objectStore('cestino').put({ id: el.id, eliminatoIl: new Date().toISOString(), elemento: el });
     await fine(tx);
   } finally { db.close(); }
+  avvisa({ tipo: 'put', id: el.id });
+}
+
+/* Funzioni per la sincronizzazione (non rimandano l'evento alla sync) */
+export async function voceCestino(id) {
+  const db = await apriDB();
+  try { return (await rich(db.transaction('cestino').objectStore('cestino').get(id))) || null; } finally { db.close(); }
+}
+export async function idCestino() {
+  const db = await apriDB();
+  try { return await rich(db.transaction('cestino').objectStore('cestino').getAllKeys()); } finally { db.close(); }
+}
+export async function applicaVoceRemota(voce) {
+  if (!voce?.id || !voce.elemento) return false;
+  const db = await apriDB();
+  try { const tx = db.transaction('cestino', 'readwrite'); tx.objectStore('cestino').put(voce); await fine(tx); } finally { db.close(); }
+  return true;
+}
+export async function togliVoceRemota(id) {
+  const db = await apriDB();
+  try { const tx = db.transaction('cestino', 'readwrite'); tx.objectStore('cestino').delete(id); await fine(tx); } finally { db.close(); }
 }
 
 export async function elencoCestino() {
@@ -69,9 +94,12 @@ export async function svuotaScaduti() {
 }
 
 async function rimuovi(ids) {
-  const db = await apriDB();
-  try { const tx = db.transaction('cestino', 'readwrite'); ids.forEach(id => tx.objectStore('cestino').delete(id)); await fine(tx); }
-  finally { db.close(); }
+  const db = await apriDB(); const voci = [];
+  try {
+    for (const id of ids) { const v = await rich(db.transaction('cestino').objectStore('cestino').get(id)); if (v) voci.push({ id, s: v.elemento?.spazio ? 's' : 'p' }); }
+    const tx = db.transaction('cestino', 'readwrite'); ids.forEach(id => tx.objectStore('cestino').delete(id)); await fine(tx);
+  } finally { db.close(); }
+  avvisa({ tipo: 'del', voci });
 }
 
 export async function ripristina(id) {
@@ -93,6 +121,7 @@ export async function ripristina(id) {
 }
 export async function eliminaDefinitivamente(ids) { await rimuovi(ids); log(`Cestino: ${ids.length} elementi eliminati definitivamente`, 'sistema'); }
 
+/** Chiamata dalla sincronizzazione al primo collegamento: manda al cloud anche il cestino già presente */
 export function initCestino() {
   setHookCestino(mettiNelCestino);
   svuotaScaduti().catch(() => {});
@@ -108,6 +137,8 @@ export async function renderCestino() {
   await svuotaScaduti();
   const giorni = await giorniCestino();
   const tutti = await elencoCestino();
+  const admin = await import('./sync.js').then(m => m.puoEliminare({ spazio: 'x' })).catch(() => true);   // gli elementi condivisi li gestisce solo l'amministratore
+  const gestibile = v => !v.elemento?.spazio || admin;
   const tipoDi = v => v.elemento.raccoltaId ? 'ticket' : v.elemento.tipo;
   const tipi = [...new Set(tutti.map(tipoDi))];
   const lista = _filtro === 'tutti' ? tutti : tutti.filter(v => tipoDi(v) === _filtro);
@@ -116,7 +147,7 @@ export async function renderCestino() {
     <div class="cest-testa">
       <div>
         <h2 class="cest-titolo">🗑️ Cestino</h2>
-        <div class="rac-m-info">${giorni ? `Gli elementi eliminati restano qui ${giorni} giorni, poi vengono cancellati. Il cestino è solo su questo dispositivo.` : 'Il cestino è disattivato: le eliminazioni sono definitive (si cambia in Impostazioni).'}</div>
+        <div class="rac-m-info">${giorni ? `Gli elementi eliminati restano qui ${giorni} giorni, poi vengono cancellati. Il cestino si sincronizza con Firebase, se l'hai collegato.` : 'Il cestino è disattivato: le eliminazioni sono definitive (si cambia in Impostazioni).'}</div>
       </div>
       <div class="cest-azioni">
         <select class="toolbar-select" id="cest-filtro"><option value="tutti">Tutti (${tutti.length})</option>${tipi.map(t => `<option value="${esc(t)}" ${t === _filtro ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
@@ -128,8 +159,8 @@ export async function renderCestino() {
         <span class="cest-ico">${v.elemento.raccoltaId ? '🎫' : (ICONA[v.elemento.tipo] || '📄')}</span>
         <div class="cest-info"><div class="cest-nome">${esc(v.elemento.titolo || '(senza titolo)')}</div>
           <div class="rac-m-info">${esc(tipoDi(v))} · eliminato il ${esc(dataOra(v.eliminatoIl))} · scade ${scade(v)}</div></div>
-        <button type="button" class="btn btn-secondary" data-ripr="${esc(v.id)}">↩️ Ripristina</button>
-        <button type="button" class="btn btn-ghost" data-via="${esc(v.id)}" title="Elimina definitivamente">✕</button>
+        ${gestibile(v) ? `<button type="button" class="btn btn-secondary" data-ripr="${esc(v.id)}">↩️ Ripristina</button>
+        <button type="button" class="btn btn-ghost" data-via="${esc(v.id)}" title="Elimina definitivamente">✕</button>` : '<span class="rac-m-info">condiviso: lo gestisce l\'amministratore</span>'}
       </div>`).join('')}</div>` : `<div class="cest-vuoto">Il cestino è vuoto.</div>`}`;
   cont.querySelector('#cest-filtro')?.addEventListener('change', e => { _filtro = e.target.value; renderCestino(); });
   cont.querySelectorAll('[data-ripr]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; await ripristina(b.dataset.ripr); renderCestino(); }));
@@ -139,6 +170,6 @@ export async function renderCestino() {
   }));
   cont.querySelector('#cest-svuota')?.addEventListener('click', async () => {
     if (!confirm(`Eliminare definitivamente tutti i ${tutti.length} elementi del cestino? Non si può annullare.`)) return;
-    await eliminaDefinitivamente(tutti.map(v => v.id)); renderCestino();
+    await eliminaDefinitivamente(tutti.filter(gestibile).map(v => v.id)); renderCestino();
   });
 }

@@ -6,7 +6,8 @@ Formato: `[versione] – data – descrizione`
 ---
 
 ## 0.036
-- **Cestino** (menu, sopra Registro): ogni elemento eliminato (ticket, task, note, idee, progetti, eventi) resta qui per N giorni (Impostazioni › Backup e ripristino, default 30) e si può ripristinare; il cestino è locale al dispositivo
+- **Cestino** (menu, sopra Registro): ogni elemento eliminato (ticket, task, note, idee, progetti, eventi) resta qui per N giorni (Impostazioni › Backup e ripristino, default 30) e si può ripristinare. Con Firebase collegato il cestino è sincronizzato: ciò che elimini su un dispositivo compare nel cestino degli altri e un ripristino vale per tutti. Per gli elementi condivisi ripristina o svuota solo l'amministratore
+- **Completato = Stato**: "Segna come completato", la casella in tabella e il Kanban impostano Stato = Completato (l'opzione viene creata se manca); riaprendo il ticket torna "In lavorazione"; scegliere Stato = Completato chiude il ticket
 - **Dettaglio ticket**: i campi stanno in una sezione "Dettagli" a comparsa (chiusa all'apertura); Collegamenti, Diario e Immagini restano sempre visibili. Campi in griglia adattiva, pulsante "Apri tracking" accanto al numero
 - Nascosti in automatico i campi importati da Anytype "OK?", "Creazione", "Origin" e "URL tracking" (si possono rimostrare da ⚙️ Campi)
 - **Sposta ticket** in un'altra raccolta (📂 Sposta in…): i valori passano ai campi con lo stesso nome e tipo, con anteprima di cosa non ha corrispondenza
