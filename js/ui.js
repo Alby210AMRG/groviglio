@@ -1872,18 +1872,6 @@ async function renderImpostazioni() {
           <div id="dbsize-risultato" class="settings-risultato"></div>
         </div>
 
-        <div class="settings-item">
-          <div class="settings-item-icon">🗑️</div>
-          <div class="settings-item-info">
-            <div class="settings-item-label">Reset database</div>
-            <div class="settings-item-desc" style="color:var(--danger)">
-              Elimina tutti i dati — IRREVERSIBILE
-            </div>
-          </div>
-          <div class="settings-item-ctrl">
-            <button class="btn btn-danger" id="btn-reset">🗑️ Reset</button>
-          </div>
-        </div>
       </div>
 
       <div class="settings-section">
@@ -1952,6 +1940,23 @@ async function renderImpostazioni() {
           </div>
         </div>
 
+      </div>
+
+      <div class="settings-section settings-pericolo">
+        <div class="settings-section-title" data-accordion="pericolo">⚠️ Zona pericolosa</div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">🗑️</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Reset database</div>
+            <div class="settings-item-desc" style="color:var(--danger)">
+              Elimina tutti i dati — IRREVERSIBILE
+            </div>
+          </div>
+          <div class="settings-item-ctrl">
+            <button class="btn btn-danger" id="btn-reset">🗑️ Reset</button>
+          </div>
+        </div>
       </div>
 
       <!-- Registro: ora è una voce a parte del menu -->

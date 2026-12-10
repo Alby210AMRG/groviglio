@@ -8,6 +8,7 @@ Formato: `[versione] – data – descrizione`
 ## 0.033
 - Impostazioni più larghe e divise in sezioni: Backup e ripristino · Sincronizzazione e spazio condiviso · Ticket (link tracking, Excel, Anytype, Storico) · Registro e diagnostica (ora richiudibile come le altre)
 - Sincronizzazione Firebase: pulsanti e testo a tutta larghezza, non più schiacciati
+- ⚠️ Zona pericolosa: il Reset database ha una sezione sua
 - "Dimensione dei dati": dopo il calcolo compare il pulsante ✕ Chiudi e Calcola diventa Ricalcola
 
 ## 0.032

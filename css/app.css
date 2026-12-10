@@ -3502,3 +3502,6 @@ body {
 .settings-item.stack .settings-item-ctrl { flex: 1 1 100%; justify-content: flex-start; padding-left: 52px; }
 .settings-item-label { overflow-wrap: anywhere; }
 @media (max-width: 600px) { .settings-item.stack .settings-item-ctrl { padding-left: 0; } }
+
+.settings-pericolo { border-color: var(--danger); }
+.settings-pericolo .settings-section-title { color: var(--danger); }
