@@ -6,7 +6,7 @@
    ============================================================ */
 import { getAttivita, spazioAttivo } from './sync.js';
 import { iconaAttivita, verboAttivita, dettaglioAttivita, chiBreve, quando } from './cronologia.js';
-import { getLog, getUltimeModifiche, cancellaLog, TIPO_META } from './logger.js';
+import { getLog, getUltimeModifiche, cancellaLog, TIPO_META, getRegistroGiorni } from './logger.js';
 import { getElementiTutti, getImpostazione } from './db.js';
 import { VERSION_LOCALE } from './updater.js';
 
@@ -73,7 +73,7 @@ function eventi(corpo) {
       <button class="btn btn-ghost" id="reg-cancella">🗑️ Svuota</button>
     </div>
     <div class="dash-chips">${FILTRI.map(([v, l]) => `<button class="dash-chip${_filtro === v ? ' attivo' : ''}" data-f="${v}" type="button">${l}${v === 'errore' && errori ? ` (${errori})` : ''}</button>`).join('')}</div>
-    <div class="reg-info">${voci.length} di ${tot} eventi (si conservano gli ultimi 500). Gli errori dell'app compaiono qui da soli.</div>
+    <div class="reg-info">${voci.length} di ${tot} eventi (si conservano per ${getRegistroGiorni() ? getRegistroGiorni() + ' giorni' : 'sempre, fino a 1500 eventi'}: si cambia in Impostazioni). Gli errori dell'app compaiono qui da soli.</div>
     <div class="reg-lista">${voci.length ? voci.map(v => {
       const m = TIPO_META[v.tipo] || { i: '•', c: 'var(--text-muted)' };
       return `<div class="reg-riga reg-${v.tipo}"><span class="reg-ico">${m.i}</span>

@@ -5,6 +5,16 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.038
+- **Colonne** dei ticket: il menu mostra tutte le colonne visibili, comprese Creato e Ultima modifica, e le frecce ▲▼ le spostano davvero (scambio con la colonna visibile vicina). Il Titolo resta sempre prima
+- Tolto il pulsante **"Elimina i N visibili"** (si elimina solo dal dettaglio del ticket); "Azzera filtri" ha l'aspetto degli altri pulsanti
+- **Backup automatico**: passando ad Automatico il popup "Backup disponibile" non compare più e la prima copia parte subito; lo stesso se cambi la frequenza
+- **Registro**: nuova impostazione "giorni di conservazione" (default 90, pulizia all'avvio), tetto 1500 eventi e 500 modifiche; le sincronizzazioni senza novità non vengono più scritte; nuovi eventi (cambio versione, esporta/importa JSON e chiavi, reset database, archiviazione nello Storico, scollegamento Firebase, frequenza backup)
+- **Ricerca in alto**: trova i task anche per commenti, attività della checklist, assegnatario ed etichette dei campi (prima non cercava nei tag né nelle etichette); un clic apre la maschera giusta (Task, Evento, Ticket)
+- **AI**: per i task vede anche stato, assegnatario, priorità, scadenza, attività e ultimi commenti
+
+---
+
 ## 0.037
 - **Stato in blocco** corretto: la fonte è il flag "Completato" del ticket (la casella in tabella), non il campo OK? di Anytype; l'anteprima mostra anche qualche esempio per gruppo
 - **Icona dell'app** più grande nella barra delle applicazioni: icone ritagliate senza margini (`app-*.png`) e versioni "maskable" separate. Windows può impiegare un po' ad aggiornarla: se resta piccola, disinstalla e reinstalla l'app

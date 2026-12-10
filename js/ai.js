@@ -140,13 +140,31 @@ async function chiamaAI(testo) {
 }
 
 /* ─── System prompt contestuale ──────────────────────────── */
+/** Per i task (non per i ticket) aggiungo stato, assegnatario, scadenza, attività e commenti: senza questi l'AI vedeva solo titolo e descrizione */
+function dettagliTask(el) {
+  if (el.tipo !== 'task' || el.raccoltaId) return '';
+  const STATO = { da_fare: 'Da fare', in_corso: 'In corso', fatto: 'Fatto' };
+  const stato = STATO[el.stato] || (el.completato ? 'Fatto' : 'Da fare');
+  const righe = [`Stato: ${stato}`];
+  if (el.assegnato) righe.push(`Assegnato a: ${el.assegnato}`);
+  if (el.priorita) righe.push(`Priorità: ${el.priorita}`);
+  if (el.scadenza) righe.push(`Scadenza: ${String(el.scadenza).slice(0, 10)}`);
+  if (el.spazio) righe.push('Condiviso con lo spazio');
+  const cl = el.checklist || [];
+  if (cl.length) righe.push(`Attività (${cl.filter(x => x.fatto).length}/${cl.length} fatte):\n` + cl.map(x => `- [${x.fatto ? 'x' : ' '}] ${x.testo}`).join('\n'));
+  const com = (el.commenti || []).slice(-10);
+  if (com.length) righe.push('Ultimi commenti:\n' + com.map(c => `- ${c.autore || '?'} (${String(c.creato || '').slice(0, 10)}): ${c.testo}`).join('\n'));
+  return '\n' + righe.join('\n');
+}
+
 function buildContesto() {
   if (!_usaAppunti || !_contesto.length) return '';
 
   const desc = _contesto
     .map(el =>
       `### ${el.tipo.toUpperCase()}: ${el.titolo}\n${el.descrizione || '(nessuna descrizione)'}` +
-      (el.tag.length ? `\nTag: ${el.tag.join(', ')}` : '')
+      (el.tag?.length ? `\nTag: ${el.tag.join(', ')}` : '') +
+      dettagliTask(el)
     )
     .join('\n\n---\n\n');
 

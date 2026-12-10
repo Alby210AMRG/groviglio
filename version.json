@@ -1,5 +1,5 @@
 {
-  "version": "0.037",
+  "version": "0.038",
   "date": "2026-12-10",
-  "changelog": "Stato in blocco corretto (usa il flag Completato), icone app più grandi, icona ticket nelle scadenze, errore \"Spazio condiviso\" tolto, statistiche con intervallo di date, invio immediato alla chiusura della finestra."
+  "changelog": "Menu Colonne con tutte le colonne (anche Titolo e date), tolto \"Elimina i visibili\", backup automatico senza popup, registro con conservazione e più eventi, ricerca dei task, AI con i dettagli dei task"
 }

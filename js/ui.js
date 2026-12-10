@@ -21,7 +21,7 @@ import { initDashboard, renderDashboard } from './dashboard.js';
 import { initRaccolte, renderRaccolte, apriTicket } from './raccolte.js';
 import { spazioAttivo, isAdmin, puoEliminare } from './sync.js';
 import { impostaSpazio } from './db.js';
-import { apritori, montaCollegamenti, iconaDi } from './collegamenti.js';
+import { apritori, montaCollegamenti, iconaDi, tipoDi } from './collegamenti.js';
 import { registraApertura } from './sync.js';
 import { montaCronologia } from './cronologia.js';
 import { comprimiImmagine, risparmio } from './immagini.js';
@@ -370,11 +370,19 @@ export function setupFiltri() {
       if (stato.vistaAttiva === 'elenco') renderElenco();
       if (q.length < 2) { chiudi(); return; }
       const tutti = await getElementiTutti();
+      // etichette delle opzioni (i campi a selezione salvano l'id dell'opzione, non il testo): cerco anche “Completato”, “Reso”…
+      const etichette = new Map();
+      for (const r of ((await getImpostazione('raccolte', [])) || [])) for (const c of (r.campi || [])) for (const o of (c.opzioni || [])) etichette.set(o.id, o.label);
+      for (const c of ((await getImpostazione('taskCampi', [])) || [])) for (const o of (c.opzioni || [])) etichette.set(o.id, o.label);
+      const testoCampo = v => (Array.isArray(v) ? v : [v]).map(x => etichette.get(x) ?? String(x ?? '')).join(' ');
       const trovati = tutti.map(e => {
         const titolo = (e.titolo || '').toLowerCase();
-        const resto = [e.descrizione, (e.tags || []).join(' '),
-          Object.values(e.campi || {}).map(v => Array.isArray(v) ? v.join(' ') : String(v ?? '')).join(' '),
-          (e.diario || []).map(d => d.testo).join(' ')].join(' ').toLowerCase();
+        const resto = [e.descrizione, (e.tag || e.tags || []).join(' '),
+          Object.values(e.campi || {}).map(testoCampo).join(' '),
+          (e.diario || []).map(d => d.testo).join(' '),
+          (e.commenti || []).map(c => c.testo).join(' '),                 // task: commenti
+          (e.checklist || []).map(c => c.testo || c.titolo || c.nome || '').join(' '),   // task: attività
+          e.assegnato || ''].join(' ').toLowerCase();
         const punti = titolo.startsWith(q) ? 3 : titolo.includes(q) ? 2 : resto.includes(q) ? 1 : 0;
         return { e, punti };
       }).filter(x => x.punti).sort((a, b) => b.punti - a.punti).slice(0, 30);
@@ -382,7 +390,7 @@ export function setupFiltri() {
       box.style.top = (r.bottom + 6) + 'px';
       box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - box.offsetWidth - 8)) + 'px';
       box.innerHTML = trovati.length ? trovati.map(({ e }) =>
-        `<button class="search-res" data-id="${e.id}"><b>${escapeHtmlRic(e.titolo || '(senza titolo)')}</b><small>${e.raccoltaId ? '🎫 Ticket' : escapeHtmlRic(e.tipo || '')}${e.completato ? ' · chiuso' : ''}</small></button>`
+        `<button class="search-res" data-id="${e.id}"><b>${escapeHtmlRic(e.titolo || '(senza titolo)')}</b><small>${e.tipo === 'evento' ? '📅 Evento' : e.tipo === 'task' && !e.raccoltaId ? '✅ Task' : e.raccoltaId ? '🎫 Ticket' : escapeHtmlRic(tipoDi(e) || '')}${e.completato ? ' · chiuso' : ''}</small></button>`
       ).join('') : '<div class="search-empty">Nessun risultato</div>';
       box.hidden = false;
       box._map = new Map(trovati.map(({ e }) => [e.id, e]));
@@ -393,7 +401,11 @@ export function setupFiltri() {
       const b = ev.target.closest('.search-res'); if (!b) return;
       const e = box._map?.get(b.dataset.id); chiudi();
       if (!e) return;
-      if (e.raccoltaId) apriTicket(e.id); else apriDettaglio(e.id);
+      // ogni tipo si apre nella sua maschera: ticket, task, evento del calendario, oppure il dettaglio di appunti/idee/progetti
+      if (e.raccoltaId) apriTicket(e.id);
+      else if (e.tipo === 'task') import('./task.js').then(m => m.apriTask(e.id));
+      else if (e.tipo === 'evento') import('./calendario.js').then(m => m.apriVoce(e.id, 'evento'));
+      else apriDettaglio(e.id);
       chiudiSidebarMobile();
     });
     document.addEventListener('click', ev => { if (!box.contains(ev.target) && ev.target !== searchGlobal) chiudi(); });
@@ -1733,6 +1745,7 @@ async function renderImpostazioni() {
   const backupFreq    = await getImpostazione('backupFrequenza', 24);
   const backupModo    = await getImpostazione('backupModo', 'notifica');
   const cestinoGiorni = await getImpostazione('cestinoGiorni', 30);
+  const registroGiorni = await getImpostazione('registroGiorni', 90);
   const temaSalvato   = await getImpostazione('tema', 'dark');
   const tema          = temaSalvato === 'light' ? 'light' : 'dark';   // dracula e altri vecchi temi -> scuro
   const fontSize      = await getImpostazione('fontSize', '1x');
@@ -1876,6 +1889,19 @@ async function renderImpostazioni() {
             <button class="btn btn-primary" id="btn-backup-ora">💾 Salva ora</button>
           </div>
           <div id="backup-copie" class="backup-copie"></div>
+        </div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">📋</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Registro: giorni di conservazione</div>
+            <div class="settings-item-desc">Gli eventi e le ultime modifiche più vecchi di questo tempo vengono eliminati da soli all'avvio dell'app. In ogni caso si tengono al massimo gli ultimi 1500 eventi. Il registro non contiene mai chiavi o password.</div>
+          </div>
+          <div class="settings-item-ctrl">
+            <select class="toolbar-select" id="sel-registro-giorni" style="padding:6px 12px">
+              ${[[7, '7 giorni'], [30, '30 giorni'], [90, '90 giorni'], [180, '180 giorni'], [365, '1 anno'], [0, 'Nessun limite di tempo']].map(([v, l]) => `<option value="${v}" ${registroGiorni == v ? 'selected' : ''}>${l}</option>`).join('')}
+            </select>
+          </div>
         </div>
 
         <div class="settings-item">
@@ -2399,13 +2425,19 @@ function setupImpostazioniListeners() {
   });
 
   // Cestino: giorni di conservazione
+  document.getElementById('sel-registro-giorni')?.addEventListener('change', async e => {
+    await (await import('./logger.js')).setRegistroGiorni(parseInt(e.target.value));
+    mostraToast('Conservazione del registro aggiornata', 'info');
+  });
   document.getElementById('sel-cestino-giorni')?.addEventListener('change', async e => {
     await setImpostazione('cestinoGiorni', parseInt(e.target.value));
     mostraToast('Conservazione del cestino aggiornata', 'info');
   });
   // Backup: modalità, cartella, copie interne
   document.getElementById('sel-backup-modo')?.addEventListener('change', async e => {
-    (await import('./backup.js')).setModoBackup(e.target.value); mostraToast(e.target.value === 'auto' ? 'Backup automatico attivo' : 'Backup con avviso', 'info');
+    await (await import('./backup.js')).setModoBackup(e.target.value);
+    mostraToast(e.target.value === 'auto' ? 'Backup automatico attivo: prima copia fatta' : 'Backup con avviso', 'info');
+    if (typeof disegnaBackupAuto === 'function') disegnaBackupAuto();
   });
   const bk = () => import('./backup.js');
   const disegnaBackupAuto = async () => {
@@ -2456,11 +2488,12 @@ function setupImpostazioniListeners() {
   document.getElementById('sel-backup-freq')?.addEventListener('change', async (e) => {
     await setFrequenzaBackup(parseInt(e.target.value));
     mostraToast('Frequenza backup aggiornata', 'info');
+    (await import('./logger.js')).log(`Impostazione: backup ogni ${e.target.value === '0' ? '— (disattivato)' : e.target.value + ' ore'}`, 'sistema');
   });
 
   // Export / Import
-  document.getElementById('btn-export')?.addEventListener('click', esportaJSON);
-  document.getElementById('btn-import')?.addEventListener('click', importaJSON);
+  document.getElementById('btn-export')?.addEventListener('click', async () => { await esportaJSON(); (await import('./logger.js')).log('Esportazione JSON completa', 'backup'); });
+  document.getElementById('btn-import')?.addEventListener('click', async () => { await importaJSON(); (await import('./logger.js')).log('Importazione JSON avviata', 'import'); });
   document.getElementById('btn-anytype')?.addEventListener('click', () => apriImportAnytype());
   document.getElementById('btn-archivia')?.addEventListener('click', async () => (await import('./storico.js')).apriArchivia());
   document.getElementById('btn-storico')?.addEventListener('click', async () => (await import('./storico.js')).apriStorico());
@@ -2478,8 +2511,8 @@ function setupImpostazioniListeners() {
     try { const n = await (await import('./exportexcel.js')).esportaExcel(); mostraToast(`📊 Esportati ${n} ticket in Excel`, 'success'); }
     catch (err) { mostraToast('❌ Esportazione non riuscita: ' + err.message, 'error'); }
   });
-  document.getElementById('btn-chiavi-esporta')?.addEventListener('click', async () => (await import('./cifratura.js')).esportaChiaviCifrate());
-  document.getElementById('btn-chiavi-importa')?.addEventListener('click', async () => (await import('./cifratura.js')).importaChiaviCifrate());
+  document.getElementById('btn-chiavi-esporta')?.addEventListener('click', async () => { (await import('./logger.js')).log('Esportazione chiavi API cifrate (nessun valore nel registro)', 'backup'); (await import('./cifratura.js')).esportaChiaviCifrate(); });
+  document.getElementById('btn-chiavi-importa')?.addEventListener('click', async () => { (await import('./logger.js')).log('Importazione chiavi API cifrate', 'import'); (await import('./cifratura.js')).importaChiaviCifrate(); });
   document.getElementById('btn-trk')?.addEventListener('click', async () => (await import('./raccolte.js')).apriLinkTracking());
   // Zona pericolosa: serve scrivere la parola e aspettare 10 secondi; poi si richiude da sola dopo 1 minuto
   document.getElementById('btn-pericolo-sblocca')?.addEventListener('click', (e) => {
@@ -2519,6 +2552,7 @@ function setupImpostazioniListeners() {
       return;
     }
 
+    (await import('./logger.js')).log('Database resettato dall\'utente', 'sistema');
     await resetDB();
     stato.elementi = [];
     mostraToast('🗑️ Database resettato', 'warning');

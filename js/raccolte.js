@@ -43,7 +43,6 @@ let _vista = (() => { try { return localStorage.getItem('groviglio_rac_vista') |
 
 let _callbacks = {};
 let _cache = [];                // ticket della raccolta corrente
-let _righe = [];                // ticket visibili con ricerca e scheda attuali (per “Elimina i visibili”)
 
 export function initRaccolte(callbacks) { _callbacks = callbacks || {}; }
 
@@ -221,34 +220,33 @@ export async function renderRaccolte() {
       (e.diario || []).some(d => (d.testo || '').toLowerCase().includes(q)));
   }
   righe.sort(confronta(r));
-  _righe = righe;
 
-  const colonne = (r.colonne || []).map(id => campo(r, id)).filter(c => c && !c.nascosto);
+  const colonne = ordineColonne(r).map(id => id in SPECIALI ? { speciale: id } : campo(r, id)).filter(c => c && (c.speciale || !c.nascosto));
   const visibili = righe.slice(0, _limite);
 
   const freccia = col => _sort.col === col ? (_sort.dir === 'asc' ? ' ▲' : ' ▼') : '';
   // Larghezze delle colonne (si trascinano dal bordo dell'intestazione e restano salvate)
   const LARG = { __ok: 44, __titolo: 280, __creato: 110, __modif: 120, selezione: 140, etichette: 170, data: 120, lungo: 240, testo: 160, casella: 90, link: 180 };
   const larg = (id, tipo) => Math.max(50, (r.larghezze && r.larghezze[id]) || LARG[id] || LARG[tipo] || 150);
-  const cols = [['__ok', 44], ['__titolo', larg('__titolo')], ...colonne.map(c => [c.id, larg(c.id, c.tipo)]), ['__creato', larg('__creato')], ['__modif', larg('__modif')]];
+  const cols = [['__ok', 44], ['__titolo', larg('__titolo')], ...colonne.map(c => c.speciale ? [c.speciale, larg(c.speciale)] : [c.id, larg(c.id, c.tipo)])];
   const totale = cols.reduce((a, [, w]) => a + w, 0);
   const maniglia = id => `<span class="rac-resize" data-resize="${esc(id)}" title="Trascina per ridimensionare (doppio clic: larghezza standard)"></span>`;
   const thead = `
     <tr>
       <th class="rac-th-ok"></th>
       <th class="rac-th-titolo" data-sort="__titolo">Titolo${freccia('__titolo')}${maniglia('__titolo')}</th>
-      ${colonne.map(c => `<th data-sort="${esc(c.id)}">${esc(c.nome)}${freccia(c.id)}${maniglia(c.id)}</th>`).join('')}
-      <th data-sort="__creato">Creato${freccia('__creato')}${maniglia('__creato')}</th>
-      <th data-sort="__modif">Ultima modifica${freccia('__modif')}${maniglia('__modif')}</th>
+      ${colonne.map(c => c.speciale
+        ? `<th data-sort="${c.speciale}">${SPECIALI[c.speciale]}${freccia(c.speciale)}${maniglia(c.speciale)}</th>`
+        : `<th data-sort="${esc(c.id)}">${esc(c.nome)}${freccia(c.id)}${maniglia(c.id)}</th>`).join('')}
     </tr>`;
 
   const tbody = visibili.map(e => `
     <tr data-id="${esc(e.id)}" class="${e.completato ? 'chiuso' : ''}">
       <td class="rac-td-ok"><input type="checkbox" class="rac-ok" ${e.completato ? 'checked' : ''} aria-label="Completato"></td>
       <td class="rac-td-titolo"><button type="button" class="rac-apri">${esc(e.titolo)}</button></td>
-      ${colonne.map(c => `<td class="rac-cella" data-campo="${esc(c.id)}">${htmlCella(c, e)}</td>`).join('')}
-      <td class="rac-creato">${dataIt(e.createdAt)}</td>
-      <td class="rac-creato">${dataIt(e.updatedAt)}</td>
+      ${colonne.map(c => c.speciale
+        ? `<td class="rac-creato">${dataIt(c.speciale === '__creato' ? e.createdAt : e.updatedAt)}</td>`
+        : `<td class="rac-cella" data-campo="${esc(c.id)}">${htmlCella(c, e)}</td>`).join('')}
     </tr>`).join('');
 
   const tabs = [['aperti', `Aperti (${aperti})`], ['completati', `Completati (${chiusi})`], ['tutti', `Tutti (${_cache.length})`]]
@@ -276,19 +274,20 @@ export async function renderRaccolte() {
           <summary class="btn btn-secondary">☰ Colonne</summary>
           <div class="rac-colonne-menu">
             <div class="rac-m-info">Spunta le colonne da mostrare e ordinale con le frecce. Si salva da solo.</div>
-            ${(r.colonne || []).map(id => campo(r, id)).filter(c => c && !c.nascosto).map((c, i, tutte) => `
-              <div class="rac-col-riga"><label><input type="checkbox" data-colonna="${esc(c.id)}" checked> ${esc(c.nome)}</label>
+            <div class="rac-col-riga"><label><input type="checkbox" checked disabled> Titolo <span class="rac-m-info">(sempre per prima)</span></label></div>
+            ${colonne.map((c, i, tutte) => ({ ...c, id: c.speciale || c.id, nome: c.speciale ? SPECIALI[c.speciale] : c.nome, i, tutte })).map(({ id, nome, i, tutte }) => `
+              <div class="rac-col-riga"><label><input type="checkbox" data-colonna="${esc(id)}" checked> ${esc(nome)}</label>
                 <span class="rac-col-frecce">
-                  <button type="button" class="btn btn-ghost" data-su="${esc(c.id)}" ${i === 0 ? 'disabled' : ''} aria-label="Sposta a sinistra">▲</button>
-                  <button type="button" class="btn btn-ghost" data-giu="${esc(c.id)}" ${i === tutte.length - 1 ? 'disabled' : ''} aria-label="Sposta a destra">▼</button>
+                  <button type="button" class="btn btn-ghost" data-su="${esc(id)}" ${i === 0 ? 'disabled' : ''} aria-label="Sposta a sinistra">▲</button>
+                  <button type="button" class="btn btn-ghost" data-giu="${esc(id)}" ${i === tutte.length - 1 ? 'disabled' : ''} aria-label="Sposta a destra">▼</button>
                 </span></div>`).join('')}
-            ${r.campi.filter(c => !c.nascosto && !(r.colonne || []).includes(c.id)).map(c => `<div class="rac-col-riga"><label><input type="checkbox" data-colonna="${esc(c.id)}"> ${esc(c.nome)}</label></div>`).join('')}
+            ${r.campi.filter(c => !c.nascosto && !ordineColonne(r).includes(c.id)).map(c => `<div class="rac-col-riga"><label><input type="checkbox" data-colonna="${esc(c.id)}"> ${esc(c.nome)}</label></div>`).join('')}
+            ${Object.entries(SPECIALI).filter(([k]) => !ordineColonne(r).includes(k)).map(([k, n]) => `<div class="rac-col-riga"><label><input type="checkbox" data-colonna="${k}"> ${n}</label></div>`).join('')}
           </div>
         </details>
         <button type="button" class="btn btn-secondary" data-azione="campi">⚙️ Campi</button>
         ${spazioAttivo() ? `<button type="button" class="btn ${r.spazio ? 'btn-primary' : 'btn-secondary'}" data-azione="condividi-raccolta" title="Condividi la raccolta e i suoi ticket con lo spazio condiviso">🤝 ${r.spazio ? 'Condivisa' : 'Condividi'}</button>` : ''}
-        <button type="button" class="btn btn-ghost" data-azione="azzera-filtri" title="Cancella la ricerca e torna alla scheda “Aperti”" ${(_query || _tab !== 'aperti') ? '' : 'disabled'}>↺ Azzera filtri</button>
-        <button type="button" class="btn btn-ghost" data-azione="elimina-filtrati" title="Sposta nel Cestino tutti i ticket che vedi con il filtro attuale">🧹 Elimina i ${righe.length} visibili</button>
+        <button type="button" class="btn btn-secondary" data-azione="azzera-filtri" title="Cancella la ricerca e torna alla scheda “Aperti”" ${(_query || _tab !== 'aperti') ? '' : 'disabled'}>↺ Azzera filtri</button>
         <button type="button" class="btn btn-secondary" data-azione="excel" title="Scarica tutti i ticket con tutti i dati in un file Excel">📊 Excel</button>
         <button type="button" class="btn btn-secondary" data-azione="anytype">⬇️ Anytype</button>
         <button type="button" class="btn btn-primary" data-azione="nuovo">＋ Nuovo</button>
@@ -450,7 +449,8 @@ function collegaEventi(cont, r) {
   });
 
   cont.querySelectorAll('[data-colonna]').forEach(cb => cb.addEventListener('change', async () => {
-    const id = cb.dataset.colonna; const cur = (r.colonne || []).filter(x => x !== id);
+    materializzaColonne(r);
+    const id = cb.dataset.colonna; const cur = r.colonne.filter(x => x !== id);
     r.colonne = cb.checked ? [...cur, id] : cur;          // le nuove colonne vanno in fondo
     await salvaDefs();
     const aperto = cont.querySelector('.rac-colonne')?.open;
@@ -459,8 +459,12 @@ function collegaEventi(cont, r) {
   }));
   // Ordine delle colonne: ▲ ▼ scambiano con la vicina
   const sposta = async (id, d) => {
-    const a = [...(r.colonne || [])]; const i = a.indexOf(id); const j = i + d;
-    if (i < 0 || j < 0 || j >= a.length) return;
+    materializzaColonne(r);
+    // scambio con la colonna VISIBILE vicina (quelle nascoste o inesistenti non contano)
+    const vis = r.colonne.filter(x => x in SPECIALI || (campo(r, x) && !campo(r, x).nascosto));
+    const k = vis.indexOf(id), altro = vis[k + d];
+    if (k < 0 || altro == null) return;
+    const a = [...r.colonne]; const i = a.indexOf(id), j = a.indexOf(altro);
     [a[i], a[j]] = [a[j], a[i]]; r.colonne = a; await salvaDefs();
     await renderRaccolte(); document.querySelector('.rac-colonne')?.setAttribute('open', '');
   };
@@ -487,17 +491,6 @@ function collegaEventi(cont, r) {
     renderRaccolte();
   });
   cont.querySelector('[data-azione="azzera-filtri"]')?.addEventListener('click', () => { _query = ''; _tab = 'aperti'; _limite = 150; renderRaccolte(); });
-  cont.querySelector('[data-azione="elimina-filtrati"]')?.addEventListener('click', async () => {
-    const lista = _righe.filter(puoEliminare);   // (prima usava una variabile fuori portata: il pulsante non funzionava)
-    if (!lista.length) { alert('Nessun ticket eliminabile nel filtro attuale (quelli condivisi li elimina solo l\'amministratore).'); return; }
-    const filtro = _query ? `ricerca “${_query}”` : 'nessuna ricerca';
-    const esempi = lista.slice(0, 5).map(e => e.titolo).join(', ');
-    const scritto = prompt(`Stai per ELIMINARE ${lista.length} ticket (${_tab}, ${filtro}).\nEsempi: ${esempi}…\n\nFiniranno nel Cestino (si possono ripristinare finché non scadono). Per confermare scrivi il numero ${lista.length}:`);
-    if (scritto === null || scritto.trim() !== String(lista.length)) return;
-    await eliminaElementi(lista.map(e => e.id));   // passa dal Cestino e segnala la sincronizzazione
-    log(`Eliminati ${lista.length} ticket (filtro: ${filtro})`, 'sistema');
-    renderRaccolte();
-  });
   cont.querySelector('[data-azione="anytype"]')?.addEventListener('click', () => apriImportAnytype());
   cont.querySelector('[data-azione="excel"]')?.addEventListener('click', async e => {
     const btn = e.currentTarget; btn.disabled = true;
@@ -1216,6 +1209,15 @@ export async function apriLinkTracking() {
    ticket (invisibili) e tornano se lo si riporta indietro.
 ═══════════════════════════════════════════════════════════ */
 const norm = t => String(t || '').trim().toLowerCase();
+
+/* Colonne della tabella (0.037): oltre ai campi ci sono “Creato” e “Ultima modifica”, che ora si possono nascondere e spostare come le altre.
+   Il Titolo resta sempre prima. Finché la raccolta non è stata modificata dal menu Colonne vale l'ordine storico (campi, poi le due date). */
+const SPECIALI = { __creato: 'Creato', __modif: 'Ultima modifica' };
+function ordineColonne(r) {
+  const ids = (r.colonne || []).filter(id => id in SPECIALI || r.campi.some(c => c.id === id));
+  return r.colonneV === 2 ? ids : [...ids.filter(id => !(id in SPECIALI)), '__creato', '__modif'];
+}
+const materializzaColonne = r => { r.colonne = ordineColonne(r); r.colonneV = 2; };
 
 export function convertiCampi(el, da, a) {
   const campi = { ...(el.campi || {}) };

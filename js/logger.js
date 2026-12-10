@@ -5,8 +5,10 @@
 
 import { getImpostazione, setImpostazione } from './db.js';
 
-const MAX_LOG = 500;
-const MAX_MOD = 250;
+const MAX_LOG = 1500;      // tetto di sicurezza; oltre a questo conta anche l'età (impostazione “Registro: conserva”)
+const MAX_MOD = 500;
+const KEY_GIORNI = 'registroGiorni';
+let _giorni = 90;
 const KEY_LOG = 'eventLog';
 const KEY_MOD = 'ultimeMod';
 
@@ -19,7 +21,15 @@ export async function initLogger() {
   try {
     _log = (await getImpostazione(KEY_LOG, [])) || [];
     _mod = (await getImpostazione(KEY_MOD, [])) || [];
+    _giorni = Number(await getImpostazione(KEY_GIORNI, 90)); if (!Number.isFinite(_giorni)) _giorni = 90;
+    pulisciRegistro();
     log('App avviata', 'sistema');
+    // cambio di versione: utile per capire da quando compare un problema
+    try {
+      const { VERSIONE_LOCALE } = await import('./updater.js');
+      const prima = await getImpostazione('ultimaVersioneAvviata', null);
+      if (prima !== VERSIONE_LOCALE) { if (prima) log(`Aggiornamento app: ${prima} → ${VERSIONE_LOCALE}`, 'sistema'); await setImpostazione('ultimaVersioneAvviata', VERSIONE_LOCALE); }
+    } catch { /* non critico */ }
   } catch {
     _log = []; _mod = [];
     log('App avviata (log reset)', 'sistema');
@@ -76,6 +86,25 @@ export function logModifica(elemento, azione = 'modifica') {
 
   const lbl = { crea:'Creato', modifica:'Modificato', elimina:'Eliminato' };
   log(`${lbl[azione]||azione}: "${elemento.titolo}" [${elemento.tipo}]`, azione);
+}
+
+/* ─── Conservazione: elimina le voci più vecchie di N giorni (0 = nessun limite di tempo) ─── */
+export function getRegistroGiorni() { return _giorni; }
+export function pulisciRegistro() {
+  if (!_giorni) return 0;
+  const limite = Date.now() - _giorni * 86400000;
+  const prima = _log.length + _mod.length;
+  _log = _log.filter(v => new Date(v.ts).getTime() >= limite);
+  _mod = _mod.filter(v => new Date(v.ts).getTime() >= limite);
+  const tolte = prima - (_log.length + _mod.length);
+  if (tolte) { _salvaLog(); _salvaMod(); }
+  return tolte;
+}
+export async function setRegistroGiorni(g) {
+  _giorni = Math.max(0, Number(g) || 0);
+  await setImpostazione(KEY_GIORNI, _giorni);
+  const n = pulisciRegistro();
+  log(`Registro: conservazione impostata a ${_giorni ? _giorni + ' giorni' : 'nessun limite di tempo'}${n ? ` (${n} voci vecchie eliminate)` : ''}`, 'sistema');
 }
 
 /* ─── Getters ─────────────────────────────────────────────── */

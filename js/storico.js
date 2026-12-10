@@ -81,6 +81,7 @@ export async function archivia(lista) {
   lista.forEach(e => tx2.objectStore('elementi').delete(e.id));
   await fineTx(tx2);
   segnalaEliminati(lista.map(e => e.id));     // la sincronizzazione toglie le voci anche da Firebase
+  import('./logger.js').then(m => m.log(`Storico: archiviati ${lista.length} ticket (tolti dal Live)`, 'backup')).catch(() => {});
   return lista.length;
 }
 

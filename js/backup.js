@@ -98,6 +98,7 @@ let _bannerEl = null;
 let _intervalId = null;
 let _pendingBlob = null;
 let _pendingFilename = null;
+let _timerPrimo = null;   // avviso “primo backup” in attesa (annullato se passi ad Automatico)
 
 /* ─── Init ────────────────────────────────────────────────── */
 
@@ -138,8 +139,12 @@ async function controllaBackup() {
   }
 
   if (!ultimaVolta) {
-    // Prima volta: schedula dopo 5 min dalla prima apertura
-    setTimeout(mostraBanner, 5 * 60 * 1000);
+    // Prima volta: schedula dopo 5 min dalla prima apertura (una sola volta; se nel frattempo passi ad
+    // “Automatico” il timer viene annullato: prima il banner usciva lo stesso)
+    if (!_timerPrimo) _timerPrimo = setTimeout(async () => {
+      _timerPrimo = null;
+      if ((await getImpostazione(BACKUP_KEY_MODO, 'notifica')) !== 'auto') mostraBanner();
+    }, 5 * 60 * 1000);
     return;
   }
 
@@ -238,7 +243,16 @@ export async function backupManuale() {
   await eseguiDownload();
 }
 
-export const setModoBackup = m => setImpostazione(BACKUP_KEY_MODO, m === 'auto' ? 'auto' : 'notifica');
+/** Cambia modo. Passando ad Automatico: niente più avvisi e la prima copia parte subito (così “Ultimo backup” non resta “mai”). */
+export async function setModoBackup(m) {
+  const auto = m === 'auto';
+  await setImpostazione(BACKUP_KEY_MODO, auto ? 'auto' : 'notifica');
+  if (auto) {
+    if (_timerPrimo) { clearTimeout(_timerPrimo); _timerPrimo = null; }
+    if (_bannerEl) { delete _bannerEl.dataset.permesso; nascondiBanner(); }
+    await controllaBackup();
+  } else if (_bannerEl) { delete _bannerEl.dataset.permesso; }
+}
 
 /**
  * Aggiorna frequenza backup
@@ -246,4 +260,5 @@ export const setModoBackup = m => setImpostazione(BACKUP_KEY_MODO, m === 'auto' 
  */
 export async function setFrequenzaBackup(ore) {
   await setImpostazione(BACKUP_KEY_FREQ, ore);
+  if (ore > 0) await controllaBackup();     // in Automatico, se la nuova scadenza è già passata, salva subito
 }

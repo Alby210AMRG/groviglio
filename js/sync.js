@@ -143,6 +143,7 @@ export async function accedi(email, password) {
   } catch (e) { throw new Error(messaggioAuth(e.codice || e.message)); }
 }
 export async function esci() {
+  log('Sincronizzazione: dispositivo scollegato da Firebase', 'sync');
   stato = { ...stato, email: null, uid: null, refresh: null, sporchi: [], impSporche: [], lapidi: {}, cestinoSporchi: [], cestinoLapidi: {}, cestinoInit: false, errore: null, ultimaSync: null, spazio: null };
   setUtenteSync(null); _id = null; _scade = 0; salvaStato(); annuncia();
 }
@@ -401,7 +402,8 @@ export async function sincronizza() {
 
     stato.ultimaSync = new Date().toISOString(); stato.errore = null;
     if (es.scaricati || es.eliminati) document.dispatchEvent(new CustomEvent('storico-cambiato'));
-    log(`Sincronizzazione: scaricati ${es.scaricati}, inviati ${es.inviati}, eliminati ${es.eliminati}`, 'sync');
+    // se non è cambiato nulla non scrivo niente: ogni 3 minuti riempirebbe il registro di righe inutili
+    if (es.scaricati || es.inviati || es.eliminati) log(`Sincronizzazione: scaricati ${es.scaricati}, inviati ${es.inviati}, eliminati ${es.eliminati}`, 'sync');
     return es;
   } catch (e) {
     stato.errore = e.message || String(e);
