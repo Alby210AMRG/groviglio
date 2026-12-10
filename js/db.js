@@ -83,6 +83,9 @@ function promisify(req) {
 let _hook = null;
 export function setHookModifica(f) { _hook = f; }
 const seg = (tipo, id) => { try { _hook && _hook(tipo, id); } catch (_) { /* la sync non deve mai bloccare il salvataggio */ } };
+/* Utente collegato alla sincronizzazione (email): serve a segnare chi modifica un elemento condiviso */
+let _utenteSync = null;
+export const setUtenteSync = e => { _utenteSync = e || null; };
 export const segnalaEliminati = ids => ids.forEach(id => seg('del', id));
 /* Scritture “grezze” usate dalla sync: non rimettono l'elemento tra le modifiche da inviare */
 export const scriviElementoGrezzo = el => promisify(tx(STORES.elementi, 'readwrite').put(el));
@@ -109,6 +112,8 @@ export async function creaElemento(dati) {
     ricorrenza:  dati.ricorrenza  || null,     // eventi del calendario: 'annuale' | 'mensile'
     coloreCustom:dati.coloreCustom|| null,
     // ── v1.1.0 ──
+    // ── Spazio condiviso (0.032): id dello spazio se l'elemento è condiviso, altrimenti privato ──
+    ...(dati.spazio ? { spazio: dati.spazio, proprietario: dati.proprietario || _utenteSync, _ft: { _base: Date.now() } } : {}),
     parentId:    dati.parentId    || null,
     ordine:      dati.ordine      ?? 0,
     icona:       dati.icona       || null,
@@ -157,9 +162,32 @@ export async function aggiornaElemento(id, updates) {
   const esistente = await promisify(store.get(id));
   if (!esistente) throw new Error(`Elemento non trovato: ${id}`);
   const aggiornato = { ...esistente, ...updates, id, updatedAt: updates.updatedAt || new Date().toISOString() };   // updatedAt esplicito solo per gli import
+  if (aggiornato.spazio) {
+    /* Elemento condiviso: segno quando è cambiato ogni singolo campo, così due persone che modificano
+       campi diversi non si sovrascrivono e sullo stesso campo vince l'ultima modifica */
+    const adesso = Date.now(), ft = { ...(esistente._ft || { _base: adesso }) }, st = JSON.stringify;
+    for (const k of Object.keys(updates)) {
+      if (['updatedAt', 'id', '_ft', 'modificatoDa', 'spazio', 'proprietario'].includes(k)) continue;
+      if (k === 'campi') {
+        const a = esistente.campi || {}, b = updates.campi || {};
+        for (const c of new Set([...Object.keys(a), ...Object.keys(b)])) if (st(a[c]) !== st(b[c])) ft['campi.' + c] = adesso;
+      } else if (st(esistente[k]) !== st(updates[k])) ft[k] = adesso;
+    }
+    aggiornato._ft = ft; aggiornato.modificatoDa = _utenteSync;
+  }
   await promisify(tx(STORES.elementi, 'readwrite').put(aggiornato));
   seg('el', id);
   return aggiornato;
+}
+
+/** Condivide un elemento nello spazio (sid) oppure lo rende privato (sid = null) */
+export async function impostaSpazio(id, sid) {
+  const e = await promisify(tx(STORES.elementi).get(id)); if (!e) return;
+  const n = { ...e, updatedAt: new Date().toISOString() };
+  if (sid) { n.spazio = sid; n.proprietario = e.proprietario || _utenteSync; n._ft = { _base: Date.now() }; }
+  else { delete n.spazio; delete n._ft; delete n.proprietario; delete n.modificatoDa; }
+  await promisify(tx(STORES.elementi, 'readwrite').put(n));
+  seg('el', id);
 }
 
 export async function eliminaElemento(id) {

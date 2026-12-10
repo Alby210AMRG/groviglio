@@ -3,7 +3,7 @@
    Fix: aggiornamento solo su consenso utente (no auto-reload)
    ============================================================ */
 
-const CACHE_NAME = 'groviglio-v0.031';
+const CACHE_NAME = 'groviglio-v0.032';
 const STATIC_ASSETS = [
   '/groviglio/',
   '/groviglio/index.html',

@@ -1,5 +1,5 @@
 {
-  "version": "0.031",
+  "version": "0.032",
   "date": "2026-12-10",
-  "changelog": "Dashboard riorganizzata in due gruppi (Scadenze, Eventi e compleanni) senza righe mezze vuote."
+  "changelog": "Spazio condiviso: membri per email (Amministratore/Utente), condivisione di singoli elementi o di intere raccolte, unione per campo (vince l'ultima modifica), regole Firestore. Correzione: \"Elimina filtrati\" ora si propaga agli altri dispositivi."
 }

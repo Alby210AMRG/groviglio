@@ -8,8 +8,9 @@
 
 import {
   getElementiTutti, openDB, getElemento, creaElemento, aggiornaElemento, eliminaElemento,
-  getImpostazione, setImpostazione,
+  getImpostazione, setImpostazione, impostaSpazio, segnalaEliminati,
 } from './db.js';
+import { spazioAttivo, isAdmin, puoEliminare } from './sync.js';
 import { log } from './logger.js';
 import { apriImportAnytype, unificaPriorita, campoTecnico } from './anytype.js';
 import { chiediAssistente } from './ai.js';
@@ -280,6 +281,7 @@ export async function renderRaccolte() {
           </div>
         </details>
         <button type="button" class="btn btn-secondary" data-azione="campi">⚙️ Campi</button>
+        ${spazioAttivo() ? `<button type="button" class="btn ${r.spazio ? 'btn-primary' : 'btn-secondary'}" data-azione="condividi-raccolta" title="Condividi la raccolta e i suoi ticket con lo spazio condiviso">🤝 ${r.spazio ? 'Condivisa' : 'Condividi'}</button>` : ''}
         <button type="button" class="btn btn-ghost" data-azione="elimina-filtrati" title="Elimina tutti i ticket che vedi con il filtro attuale">🗑️ Elimina filtrati</button>
         <button type="button" class="btn btn-secondary" data-azione="excel" title="Scarica tutti i ticket con tutti i dati in un file Excel">📊 Excel</button>
         <button type="button" class="btn btn-secondary" data-azione="anytype">⬇️ Anytype</button>
@@ -461,9 +463,26 @@ function collegaEventi(cont, r) {
 
   cont.querySelector('[data-azione="nuovo"]')?.addEventListener('click', () => nuovoTicket());
   cont.querySelector('[data-azione="campi"]')?.addEventListener('click', () => apriGestioneCampi());
+  cont.querySelector('[data-azione="condividi-raccolta"]')?.addEventListener('click', async () => {
+    const r = raccolta(), sp = spazioAttivo(); if (!r || !sp) return;
+    const tutti = (await getElementiTutti()).filter(t => t.raccoltaId === r.id);
+    if (!r.spazio) {
+      if (!confirm(`Condividere la raccolta “${r.nome}” con lo spazio “${sp.nome}”?\n\nI suoi ${tutti.length} ticket saranno visibili e modificabili da tutti i membri (eliminarli potrà farlo solo l'amministratore). I nuovi ticket di questa raccolta saranno condivisi automaticamente.`)) return;
+      r.spazio = sp.id; await salvaDefs();
+      for (const t of tutti) await impostaSpazio(t.id, sp.id);
+      log(`Raccolta “${r.nome}” condivisa (${tutti.length} ticket)`, 'sync');
+    } else {
+      if (!isAdmin()) { alert('Solo l\'amministratore può togliere una raccolta dalla condivisione.'); return; }
+      if (!confirm(`Rendere di nuovo PRIVATA la raccolta “${r.nome}” e i suoi ${tutti.length} ticket? Gli altri membri non li vedranno più.`)) return;
+      delete r.spazio; await salvaDefs();
+      for (const t of tutti) await impostaSpazio(t.id, null);
+      log(`Raccolta “${r.nome}” resa privata`, 'sync');
+    }
+    renderRaccolte();
+  });
   cont.querySelector('[data-azione="elimina-filtrati"]')?.addEventListener('click', async () => {
-    const lista = righe;
-    if (!lista.length) { alert('Nessun ticket nel filtro attuale.'); return; }
+    const lista = righe.filter(puoEliminare);
+    if (!lista.length) { alert('Nessun ticket eliminabile nel filtro attuale (quelli condivisi li elimina solo l\'amministratore).'); return; }
     const filtro = _query ? `ricerca “${_query}”` : 'nessuna ricerca';
     const esempi = lista.slice(0, 5).map(e => e.titolo).join(', ');
     const scritto = prompt(`Stai per ELIMINARE ${lista.length} ticket (${_tab}, ${filtro}).\nEsempi: ${esempi}…\n\nNon si può annullare. Per confermare scrivi il numero ${lista.length}:`);
@@ -471,6 +490,7 @@ function collegaEventi(cont, r) {
     const db = await openDB(); const tx = db.transaction('elementi', 'readwrite');
     lista.forEach(e => tx.objectStore('elementi').delete(e.id));
     await new Promise((ok, ko) => { tx.oncomplete = ok; tx.onerror = () => ko(tx.error); });
+    segnalaEliminati(lista.map(e => e.id));     // la sincronizzazione toglie i ticket anche dagli altri dispositivi
     log(`Eliminati ${lista.length} ticket (filtro: ${filtro})`, 'sistema');
     renderRaccolte();
   });
@@ -575,7 +595,7 @@ async function impostaCampo(id, c, valore) {
 
 async function nuovoTicket() {
   const r = raccolta();
-  const el = await creaElemento({ tipo: 'task', titolo: 'Nuovo ticket', raccoltaId: r.id, campi: {}, diario: [] });
+  const el = await creaElemento({ tipo: 'task', titolo: 'Nuovo ticket', raccoltaId: r.id, campi: {}, diario: [], spazio: r.spazio || null });
   log('Ticket creato', 'sistema');
   await renderRaccolte();
   apriTicket(el.id, true);
@@ -771,7 +791,8 @@ export async function apriTicket(id, nuovo = false) {
     </div>
     <div class="rac-m-piede">
       ${nuovo ? '' : `<button type="button" class="btn ${el.completato ? 'btn-secondary' : 'btn-primary'}" data-azione="stato">${el.completato ? '↩️ Riapri ticket' : '✅ Segna come completato'}</button>`}
-      <button type="button" class="btn btn-danger" data-azione="elimina">🗑️ Elimina ticket</button>
+      ${puoEliminare(el) ? '<button type="button" class="btn btn-danger" data-azione="elimina">🗑️ Elimina ticket</button>' : ''}
+      ${spazioAttivo() ? `<button type="button" class="btn btn-ghost" data-azione="visibilita" title="Visibilità del ticket">${el.spazio ? '🤝 Condiviso' : '🔒 Privato'}</button>` : ''}
       <span class="rac-m-info">Creato il ${dataIt(el.createdAt)} · si salva da solo</span>
     </div>`;
 
@@ -895,7 +916,20 @@ export async function apriTicket(id, nuovo = false) {
     disegnaDiario();
     m.querySelector('.rac-d-voce .rac-d-testo')?.focus();      // la più recente è in cima
   });
-  m.querySelector('[data-azione="elimina"]').addEventListener('click', async () => {
+  m.querySelector('[data-azione="visibilita"]')?.addEventListener('click', async e => {
+    const sp = spazioAttivo(); if (!sp) return;
+    if (!el.spazio) {
+      if (!confirm(`Condividere questo ticket con lo spazio “${sp.nome}”? Tutti i membri potranno vederlo e modificarlo.`)) return;
+      await impostaSpazio(el.id, sp.id); el.spazio = sp.id;
+    } else {
+      if (!isAdmin()) { alert('Solo l\'amministratore può rendere privato un elemento condiviso.'); return; }
+      if (!confirm('Rendere di nuovo privato questo ticket? Gli altri membri non lo vedranno più.')) return;
+      await impostaSpazio(el.id, null); delete el.spazio;
+    }
+    e.currentTarget.textContent = el.spazio ? '🤝 Condiviso' : '🔒 Privato';
+    log(el.spazio ? 'Ticket condiviso' : 'Ticket reso privato', 'sync');
+  });
+  m.querySelector('[data-azione="elimina"]')?.addEventListener('click', async () => {
     if (!confirm(`Eliminare il ticket “${el.titolo}”? Non si può annullare.`)) return;
     await eliminaElemento(el.id);
     log('Ticket eliminato', 'sistema');

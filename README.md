@@ -74,6 +74,15 @@ Impostazioni › Backup e dati › Sincronizzazione Firebase › **Accedi**: inc
 
 ---
 
+### 👥 Spazio condiviso (dalla 0.032)
+Più persone possono lavorare sugli stessi ticket, task e appunti, mentre il resto resta privato.
+1. In Firebase › Authentication crea un utente (email e password) per ogni persona.
+2. In Firestore › Regole incolla le regole che trovi in Groviglio: Impostazioni › Sincronizzazione › **👥 Spazio condiviso** › "Regole di Firestore" › Copia, poi Pubblica. Includono anche lo spazio privato di ogni utente.
+3. Chi amministra preme **Crea spazio condiviso** e aggiunge le email dei membri. Gli altri accedono con la propria email e vedono lo spazio in automatico.
+4. Si condivide un singolo elemento (pulsante 🔒/🤝 nel dettaglio) o un'intera raccolta di ticket (pulsante 🤝 Condividi).
+- **Amministratore:** gestisce i membri, elimina e toglie dalla condivisione. **Utente:** crea e modifica.
+- Se due persone cambiano lo stesso elemento, per ogni campo vince l'ultima modifica; le note del diario si sommano.
+
 ## 🤖 Configurazione AI
 
 Nelle Impostazioni inserisci la tua API key:

@@ -5,6 +5,13 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.032
+- Spazio condiviso (Impostazioni › Sincronizzazione › 👥 Spazio condiviso): membri aggiunti per email, ruoli Amministratore e Utente, regole Firestore da incollare
+- Si condividono singoli elementi (🔒/🤝 nel dettaglio) o intere raccolte di ticket (🤝 Condividi); il resto resta privato
+- Se due persone modificano lo stesso elemento: per ogni campo vince l'ultima modifica; le note del diario si sommano
+- L'Utente crea e modifica, l'amministratore elimina e toglie dalla condivisione
+- Correzione: "Elimina filtrati" ora toglie i ticket anche dagli altri dispositivi
+
 ## 0.031
 - Dashboard: blocchi raggruppati in "Scadenze" ed "Eventi e compleanni", sempre a righe piene (su telefono l'ultimo blocco dispari occupa tutta la riga)
 

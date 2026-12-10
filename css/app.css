@@ -3488,3 +3488,12 @@ body {
 .rac-d-meta{display:flex;flex-direction:column;gap:4px;flex-shrink:0}
 .rac-d-chi{font-size:.72rem;color:var(--text-secondary);padding-left:2px;white-space:nowrap}
 .rac-campo-vis{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:var(--text-secondary);white-space:nowrap}
+
+/* ── 0.032: spazio condiviso ── */
+.sp-lista { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.sp-riga { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; flex-wrap: wrap; font-size: .85rem; }
+.sp-riga > span:first-child { flex: 1; min-width: 160px; word-break: break-all; }
+.sp-ruolo { font-size: .72rem; color: var(--text-muted); }
+.sp-regole { margin-top: 12px; font-size: .82rem; }
+.sp-regole summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+.btn[hidden] { display: none !important; }

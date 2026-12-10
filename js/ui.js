@@ -19,6 +19,8 @@ import { initTreeView, renderAlbero } from './tree.js';
 import { initTableView, renderTabella } from './tableview.js';
 import { initDashboard, renderDashboard } from './dashboard.js';
 import { initRaccolte, renderRaccolte, apriTicket } from './raccolte.js';
+import { spazioAttivo, isAdmin, puoEliminare } from './sync.js';
+import { impostaSpazio } from './db.js';
 import { comprimiImmagine, risparmio } from './immagini.js';
 import { htmlAssistente, collegaAssistente, contestoElemento } from './assistente.js';
 import { apriImportAnytype } from './anytype.js';
@@ -51,6 +53,7 @@ export async function initUI() {
     apriModalModifica,
     eliminaElemento: async (id) => {
       const el = stato.elementi.find(e => e.id === id);
+      if (el && !puoEliminare(el)) { mostraToast('Solo l\'amministratore può eliminare gli elementi condivisi', 'error'); return; }
       if (el) { logModifica(el, 'elimina'); await eliminaElemento(id); }
       stato.elementi = await getElementi();
       await aggiornaBadgeSidebar();
@@ -67,6 +70,7 @@ export async function initUI() {
     apriModalModifica,
     eliminaElemento: async (id) => {
       const el = stato.elementi.find(e => e.id === id);
+      if (el && !puoEliminare(el)) { mostraToast('Solo l\'amministratore può eliminare gli elementi condivisi', 'error'); return; }
       if (el) { logModifica(el, 'elimina'); await eliminaElemento(id); }
       stato.elementi = await getElementi();
       await aggiornaBadgeSidebar();
@@ -461,6 +465,18 @@ export async function apriDettaglio(id) {
     apriModalModifica(el);
   });
 
+  document.getElementById('btn-condividi-el')?.addEventListener('click', async ev => {
+    const sp = spazioAttivo(); if (!sp) return;
+    if (!el.spazio) {
+      if (!confirm(`Condividere "${el.titolo}" con lo spazio “${sp.nome}”? Tutti i membri potranno vederlo e modificarlo.`)) return;
+      await impostaSpazio(el.id, sp.id); el.spazio = sp.id;
+    } else {
+      if (!isAdmin()) { alert('Solo l\'amministratore può rendere privato un elemento condiviso.'); return; }
+      if (!confirm('Rendere di nuovo privato questo elemento?')) return;
+      await impostaSpazio(el.id, null); delete el.spazio;
+    }
+    ev.currentTarget.textContent = el.spazio ? '🤝 Condiviso' : '🔒 Privato';
+  });
   document.getElementById('btn-elimina-el')?.addEventListener('click', async () => {
     if (confirm(`Eliminare "${el.titolo}"? Questa azione non è reversibile.`)) {
       logModifica(el, 'elimina');
@@ -540,7 +556,8 @@ function renderDettaglio(el) {
         </div>
         <div style="margin-left:auto;display:flex;gap:8px;flex-shrink:0">
           <button id="btn-modifica-el" class="btn btn-secondary">✏️ Modifica</button>
-          <button id="btn-elimina-el" class="btn btn-danger">🗑️</button>
+          ${spazioAttivo() ? `<button id="btn-condividi-el" class="btn btn-secondary" title="Visibilità">${el.spazio ? '🤝 Condiviso' : '🔒 Privato'}</button>` : ''}
+          ${puoEliminare(el) ? '<button id="btn-elimina-el" class="btn btn-danger">🗑️</button>' : ''}
         </div>
       </div>
 
@@ -1877,6 +1894,7 @@ async function renderImpostazioni() {
             <div class="settings-item-ctrl">
               <button class="btn btn-primary" id="btn-sync-accedi">☁️ Accedi</button>
               <button class="btn btn-secondary" id="btn-sync-ora" hidden>🔄 Sincronizza ora</button>
+              <button class="btn btn-secondary" id="btn-sync-spazio" hidden>👥 Spazio condiviso</button>
               <button class="btn btn-ghost" id="btn-sync-esci" hidden>Esci</button>
             </div>
           </div>
@@ -2290,6 +2308,7 @@ function setupImpostazioniListeners() {
   document.getElementById('btn-anytype')?.addEventListener('click', () => apriImportAnytype());
   document.getElementById('btn-archivia')?.addEventListener('click', async () => (await import('./storico.js')).apriArchivia());
   document.getElementById('btn-storico')?.addEventListener('click', async () => (await import('./storico.js')).apriStorico());
+  document.getElementById('btn-sync-spazio')?.addEventListener('click', async () => (await import('./sync.js')).apriSpazio());
   document.getElementById('btn-sync-accedi')?.addEventListener('click', async () => (await import('./sync.js')).apriAccesso());
   document.getElementById('btn-sync-ora')?.addEventListener('click', async (e) => {
     const sy = await import('./sync.js'); e.target.disabled = true;
