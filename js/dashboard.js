@@ -45,7 +45,7 @@ const BUCKET = {
   oggi:      { label: 'Oggi',           icona: '📌', classe: 'dash-arancio' },
   settimana: { label: 'Prossimi 7 gg',  icona: '🗓️', classe: 'dash-giallo'  },
   dopo:      { label: 'Più avanti',     icona: '⏳', classe: 'dash-blu'     },
-  senza:     { label: 'Task senza data', icona: '❔', classe: 'dash-grigio'  },
+  senza:     { label: 'Senza data', icona: '❔', classe: 'dash-grigio'  },
   evOggi:    { label: 'Eventi oggi',    icona: '🎂', classe: 'dash-arancio' },
   evProssimi:{ label: 'Eventi prossimi (30 gg)', icona: '📅', classe: 'dash-blu' },
 };
@@ -95,8 +95,9 @@ export async function renderDashboard() {
   for (const k of ['scaduti', 'oggi', 'settimana', 'dopo']) gruppi[k].sort((a, b) => a._diff - b._diff);
   gruppi.senza.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
 
-  const schede = Object.entries(BUCKET).map(([k, b]) => {
-    const n = gruppi[k].length;
+  /* Blocchi raggruppati in due sezioni con titolo: ogni riga della griglia è sempre piena */
+  const scheda = k => {
+    const b = BUCKET[k], n = gruppi[k].length;
     // Alone pulsante solo se il blocco richiede attenzione (valore > 0), come da tema Bee
     const glow = n > 0 && (k === 'scaduti' || k === 'oggi' || k === 'evOggi') ? ' attenzione' : '';
     return `
@@ -104,7 +105,12 @@ export async function renderDashboard() {
         <span class="dash-label">${b.icona} ${b.label}</span>
         <span class="dash-value">${n}</span>
       </button>`;
-  }).join('');
+  };
+  const sezione = (titolo, chiavi) => `
+    <div class="dash-sez-titolo">${titolo}</div>
+    <div class="dash-grid" style="--dash-col:${chiavi.length}">${chiavi.map(scheda).join('')}</div>`;
+  const schede = sezione('Scadenze', ['scaduti', 'oggi', 'settimana', 'dopo', 'senza'])
+               + sezione('Eventi e compleanni', ['evOggi', 'evProssimi']);
 
   const chips = TIPI.map(t =>
     `<button class="dash-chip${_tipo === t.val ? ' attivo' : ''}" data-tipo="${t.val}" type="button">${t.lbl}</button>`
@@ -140,7 +146,7 @@ export async function renderDashboard() {
   container.innerHTML = `
     <div class="dash-wrap">
       <div class="dash-intro">Scadenze di ticket, progetti e task, più eventi e compleanni. Tocca un blocco per vedere l'elenco.</div>
-      <div class="dash-grid">${schede}</div>
+      ${schede}
       <div class="dash-chips">${chips}</div>
       <div class="dash-lista">
         <div class="dash-lista-titolo">${BUCKET[_bucket].icona} ${BUCKET[_bucket].label}

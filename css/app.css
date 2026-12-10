@@ -3056,8 +3056,9 @@ body {
 .dash-intro { font-size: .8rem; color: var(--text-muted); margin-bottom: 14px; }
 .dash-grid {
   display: grid; gap: 12px; margin-bottom: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(var(--dash-col, 5), minmax(0, 1fr));
 }
+.dash-sez-titolo { font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin: 4px 2px 8px; }
 .dash-card {
   --dash-rgb: 108,122,145;
   display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
@@ -3123,7 +3124,8 @@ body {
 .dash-vuoto { padding: 28px 16px; text-align: center; font-size: .82rem; color: var(--text-muted); }
 @media (max-width: 600px) {
   .dash-wrap { padding: 14px 12px 90px; }
-  .dash-grid { grid-template-columns: repeat(2, 1fr); }
+  .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }   /* mai una riga mezza vuota */
   .dash-value { font-size: 1.4rem; }
 }
 

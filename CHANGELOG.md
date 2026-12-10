@@ -5,6 +5,9 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.031
+- Dashboard: blocchi raggruppati in "Scadenze" ed "Eventi e compleanni", sempre a righe piene (su telefono l'ultimo blocco dispari occupa tutta la riga)
+
 ## 0.030
 - Diario dei ticket: ogni nota nuova registra ora e minuti e l'autore (nome in Impostazioni › Aspetto › Il tuo nome); le note importate restano con la sola data
 - Campi "Done" e "OK" (serviti solo in Anytype) nascosti da ticket e tabella; si riattivano da ⚙️ Campi (interruttore "visibile")

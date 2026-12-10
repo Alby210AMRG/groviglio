@@ -1,5 +1,5 @@
 {
-  "version": "0.030",
-  "date": "2026-12-08",
-  "changelog": "Ticket: diario con ora e autore, campi Done e OK nascosti, Completato spostato accanto a Elimina con conferma (anche dalla tabella)."
+  "version": "0.031",
+  "date": "2026-12-10",
+  "changelog": "Dashboard riorganizzata in due gruppi (Scadenze, Eventi e compleanni) senza righe mezze vuote."
 }
