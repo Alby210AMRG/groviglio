@@ -27,6 +27,9 @@ async function boot() {
     setupFiltri();
     log('Interfaccia pronta', 'sistema');
 
+    // 4b. Cestino (copia locale degli elementi eliminati)
+    try { (await import('./cestino.js')).initCestino(); } catch (e) { console.warn('Cestino non avviato', e); }
+
     // 5. Backup automatico
     await initBackup();
 

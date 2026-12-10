@@ -7,7 +7,7 @@
    ============================================================ */
 
 import {
-  getElementiTutti, openDB, getElemento, creaElemento, aggiornaElemento, eliminaElemento,
+  getElementiTutti, openDB, getElemento, creaElemento, aggiornaElemento, eliminaElemento, eliminaElementi, scriviElementoGrezzo, segnalaModificati,
   getImpostazione, setImpostazione, impostaSpazio, segnalaEliminati, registraNomiCampi,
 } from './db.js';
 import { spazioAttivo, isAdmin, puoEliminare, registraApertura } from './sync.js';
@@ -43,6 +43,7 @@ let _vista = (() => { try { return localStorage.getItem('groviglio_rac_vista') |
 
 let _callbacks = {};
 let _cache = [];                // ticket della raccolta corrente
+let _righe = [];                // ticket visibili con ricerca e scheda attuali (per “Elimina i visibili”)
 
 export function initRaccolte(callbacks) { _callbacks = callbacks || {}; }
 
@@ -125,7 +126,7 @@ async function caricaDefs() {
   }
   // “Done” e “OK” servono solo ad Anytype: li nascondo (una volta sola; si possono riattivare da ⚙️ Campi)
   for (const r of _defs) for (const c of r.campi) {
-    if (c.nascosto === undefined && /^(done|ok)$/i.test(c.nome.trim())) { c.nascosto = true; r.colonne = (r.colonne || []).filter(id => id !== c.id); pulito = true; }
+    if (c.nascosto === undefined && /^(done|ok\??|creazione|origin|url tracking)$/i.test(c.nome.trim())) { c.nascosto = true; r.colonne = (r.colonne || []).filter(id => id !== c.id); pulito = true; }
   }
   if (pulito) await salvaDefs();
   _trk = { ...TRACKING_BASE, ...((await getImpostazione('trackingLink', null)) || {}) };
@@ -220,6 +221,7 @@ export async function renderRaccolte() {
       (e.diario || []).some(d => (d.testo || '').toLowerCase().includes(q)));
   }
   righe.sort(confronta(r));
+  _righe = righe;
 
   const colonne = (r.colonne || []).map(id => campo(r, id)).filter(c => c && !c.nascosto);
   const visibili = righe.slice(0, _limite);
@@ -285,7 +287,8 @@ export async function renderRaccolte() {
         </details>
         <button type="button" class="btn btn-secondary" data-azione="campi">⚙️ Campi</button>
         ${spazioAttivo() ? `<button type="button" class="btn ${r.spazio ? 'btn-primary' : 'btn-secondary'}" data-azione="condividi-raccolta" title="Condividi la raccolta e i suoi ticket con lo spazio condiviso">🤝 ${r.spazio ? 'Condivisa' : 'Condividi'}</button>` : ''}
-        <button type="button" class="btn btn-ghost" data-azione="elimina-filtrati" title="Elimina tutti i ticket che vedi con il filtro attuale">🗑️ Elimina filtrati</button>
+        <button type="button" class="btn btn-ghost" data-azione="azzera-filtri" title="Cancella la ricerca e torna alla scheda “Aperti”" ${(_query || _tab !== 'aperti') ? '' : 'disabled'}>↺ Azzera filtri</button>
+        <button type="button" class="btn btn-ghost" data-azione="elimina-filtrati" title="Sposta nel Cestino tutti i ticket che vedi con il filtro attuale">🧹 Elimina i ${righe.length} visibili</button>
         <button type="button" class="btn btn-secondary" data-azione="excel" title="Scarica tutti i ticket con tutti i dati in un file Excel">📊 Excel</button>
         <button type="button" class="btn btn-secondary" data-azione="anytype">⬇️ Anytype</button>
         <button type="button" class="btn btn-primary" data-azione="nuovo">＋ Nuovo</button>
@@ -483,17 +486,15 @@ function collegaEventi(cont, r) {
     }
     renderRaccolte();
   });
+  cont.querySelector('[data-azione="azzera-filtri"]')?.addEventListener('click', () => { _query = ''; _tab = 'aperti'; _limite = 150; renderRaccolte(); });
   cont.querySelector('[data-azione="elimina-filtrati"]')?.addEventListener('click', async () => {
-    const lista = righe.filter(puoEliminare);
+    const lista = _righe.filter(puoEliminare);   // (prima usava una variabile fuori portata: il pulsante non funzionava)
     if (!lista.length) { alert('Nessun ticket eliminabile nel filtro attuale (quelli condivisi li elimina solo l\'amministratore).'); return; }
     const filtro = _query ? `ricerca “${_query}”` : 'nessuna ricerca';
     const esempi = lista.slice(0, 5).map(e => e.titolo).join(', ');
-    const scritto = prompt(`Stai per ELIMINARE ${lista.length} ticket (${_tab}, ${filtro}).\nEsempi: ${esempi}…\n\nNon si può annullare. Per confermare scrivi il numero ${lista.length}:`);
+    const scritto = prompt(`Stai per ELIMINARE ${lista.length} ticket (${_tab}, ${filtro}).\nEsempi: ${esempi}…\n\nFiniranno nel Cestino (si possono ripristinare finché non scadono). Per confermare scrivi il numero ${lista.length}:`);
     if (scritto === null || scritto.trim() !== String(lista.length)) return;
-    const db = await openDB(); const tx = db.transaction('elementi', 'readwrite');
-    lista.forEach(e => tx.objectStore('elementi').delete(e.id));
-    await new Promise((ok, ko) => { tx.oncomplete = ok; tx.onerror = () => ko(tx.error); });
-    segnalaEliminati(lista.map(e => e.id));     // la sincronizzazione toglie i ticket anche dagli altri dispositivi
+    await eliminaElementi(lista.map(e => e.id));   // passa dal Cestino e segnala la sincronizzazione
     log(`Eliminati ${lista.length} ticket (filtro: ${filtro})`, 'sistema');
     renderRaccolte();
   });
@@ -746,7 +747,7 @@ export async function apriTicket(id, nuovo = false) {
         ctrl = `<button type="button" class="rac-f-scelta" data-scelta="${esc(c.id)}">${htmlCella(c, el)}</button>`; break;
       default:
         ctrl = `<input class="form-input" type="${c.tipo === 'link' ? 'url' : 'text'}" data-f="${esc(c.id)}" value="${esc(v || '')}">`;
-        if (/^tracking$/i.test(c.nome.trim())) ctrl += `<button type="button" class="btn btn-secondary rac-trk-btn" data-azione="apri-tracking" title="Apre il tracking del vettore scelto">🔎 Apri tracking</button>`;
+        if (/^tracking$/i.test(c.nome.trim())) ctrl = `<div class="rac-f-riga">${ctrl}<button type="button" class="btn btn-secondary rac-trk-btn" data-azione="apri-tracking" title="Apre il tracking del vettore scelto">🔎 Apri</button></div>`;
     }
     return `<div class="rac-f${c.tipo === 'lungo' ? ' rac-f-largo' : ''}"><label class="rac-f-nome">${esc(c.nome)}</label>${ctrl}</div>`;
   };
@@ -758,7 +759,10 @@ export async function apriTicket(id, nuovo = false) {
       <button type="button" class="btn btn-ghost" data-azione="chiudi" aria-label="Chiudi">✕</button>
     </div>
     <div class="rac-m-corpo">
-      <div class="rac-campi">${r.campi.filter(c => !c.nascosto).map(disegnaCampo).join('')}</div>
+      <details class="rac-dettagli" id="rac-dettagli">
+        <summary>🗂️ Dettagli del ticket</summary>
+        <div class="rac-campi">${r.campi.filter(c => !c.nascosto).map(disegnaCampo).join('')}</div>
+      </details>
 
       <div class="tk-sez" id="rac-col"></div>
       <div class="tk-sez" id="rac-cron"></div>
@@ -799,6 +803,7 @@ export async function apriTicket(id, nuovo = false) {
     <div class="rac-m-piede">
       ${nuovo ? '' : `<button type="button" class="btn ${el.completato ? 'btn-secondary' : 'btn-primary'}" data-azione="stato">${el.completato ? '↩️ Riapri ticket' : '✅ Segna come completato'}</button>`}
       ${puoEliminare(el) ? '<button type="button" class="btn btn-danger" data-azione="elimina">🗑️ Elimina ticket</button>' : ''}
+      ${!nuovo && _defs.length > 1 && !el.spazio ? '<button type="button" class="btn btn-secondary" data-azione="sposta" title="Sposta il ticket in un\'altra raccolta">📂 Sposta in…</button>' : ''}
       ${spazioAttivo() ? `<button type="button" class="btn btn-ghost" data-azione="visibilita" title="Visibilità del ticket">${el.spazio ? '🤝 Condiviso' : '🔒 Privato'}</button>` : ''}
       <span class="rac-m-info">Creato il ${dataIt(el.createdAt)} · si salva da solo</span>
     </div>`;
@@ -941,11 +946,12 @@ export async function apriTicket(id, nuovo = false) {
     log(el.spazio ? 'Ticket condiviso' : 'Ticket reso privato', 'sync');
   });
   m.querySelector('[data-azione="elimina"]')?.addEventListener('click', async () => {
-    if (!confirm(`Eliminare il ticket “${el.titolo}”? Non si può annullare.`)) return;
+    if (!confirm(`Eliminare il ticket “${el.titolo}”? Finisce nel Cestino e si può ripristinare.`)) return;
     await eliminaElemento(el.id);
     log('Ticket eliminato', 'sistema');
     chiudiOverlay();
   });
+  m.querySelector('[data-azione="sposta"]')?.addEventListener('click', () => apriSposta(el, r));
   m.querySelector('#rac-titolo').addEventListener('change', async e => {
     el.titolo = e.target.value.trim() || 'Senza titolo';
     await aggiornaElemento(el.id, { titolo: el.titolo });
@@ -1070,7 +1076,7 @@ function apriGestioneCampi() {
     m.querySelector('[data-azione="del-raccolta"]').addEventListener('click', async () => {
       const n = _cache.length;
       if (!confirm(`Eliminare la raccolta “${r.nome}” e i suoi ${n} ticket? Non si può annullare.`)) return;
-      for (const t of _cache) await eliminaElemento(t.id);
+      await eliminaElementi(_cache.map(t => t.id));
       _defs = _defs.filter(d => d.id !== r.id); _correnteId = null;
       await salvaDefs(); chiudiOverlay();
     });
@@ -1171,4 +1177,129 @@ export async function apriLinkTracking() {
     await setImpostazione('trackingLink', nuovo);
     _trk = nuovo; chiudiOverlay();
   });
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   SPOSTA UN TICKET IN UN'ALTRA RACCOLTA (0.036)
+   I valori si portano nei campi con lo stesso nome e tipo; per selezioni ed
+   etichette le opzioni si associano per nome (se manca nella raccolta di
+   arrivo viene aggiunta). I campi senza corrispondenza restano salvati nel
+   ticket (invisibili) e tornano se lo si riporta indietro.
+═══════════════════════════════════════════════════════════ */
+const norm = t => String(t || '').trim().toLowerCase();
+
+export function convertiCampi(el, da, a) {
+  const campi = { ...(el.campi || {}) };
+  let nuoveOpzioni = 0, persi = [];
+  for (const c of da.campi) {
+    const v = el.campi?.[c.id];
+    if (v == null || v === '' || (Array.isArray(v) && !v.length)) continue;
+    const d = a.campi.find(x => norm(x.nome) === norm(c.nome) && x.tipo === c.tipo);
+    if (!d) { persi.push(c.nome); continue; }
+    if (c.tipo === 'selezione' || c.tipo === 'etichette') {
+      const mappa = id => {
+        const o = c.opzioni.find(x => x.id === id); if (!o) return null;
+        let t = d.opzioni.find(x => norm(x.label) === norm(o.label));
+        if (!t) { t = { id: uid(), label: o.label, colore: o.colore }; d.opzioni.push(t); nuoveOpzioni++; }
+        return t.id;
+      };
+      campi[d.id] = c.tipo === 'selezione' ? mappa(v) : v.map(mappa).filter(Boolean);
+    } else campi[d.id] = v;
+  }
+  return { campi, nuoveOpzioni, persi };
+}
+
+function apriSposta(el, da) {
+  const altre = _defs.filter(d => d.id !== da.id && !d.spazio === !el.spazio);
+  const m = creaOverlay('rac-modale-sposta');
+  m.innerHTML = `
+    <div class="rac-m-testa"><strong>📂 Sposta “${esc(el.titolo)}”</strong><button type="button" class="btn btn-ghost" data-azione="chiudi">✕</button></div>
+    <div class="rac-m-corpo">
+      <div class="rac-m-info">Ora è in “${esc(da.nome)}”. Scegli la raccolta di destinazione:</div>
+      ${altre.map((d, i) => `<label class="rac-col-riga"><input type="radio" name="sp-dest" value="${esc(d.id)}" ${i === 0 ? 'checked' : ''}> ${esc(d.icona || '🎫')} ${esc(d.nome)}</label>`).join('')}
+      <div class="rac-m-info" id="sp-anteprima"></div>
+    </div>
+    <div class="rac-m-piede"><button type="button" class="btn btn-ghost" data-azione="chiudi">Annulla</button><button type="button" class="btn btn-primary" id="sp-ok">Sposta</button></div>`;
+  const aggiorna = () => {
+    const a = _defs.find(d => d.id === m.querySelector('input[name="sp-dest"]:checked')?.value); if (!a) return;
+    const copia = JSON.parse(JSON.stringify(a));
+    const { persi, nuoveOpzioni } = convertiCampi(el, da, copia);
+    m.querySelector('#sp-anteprima').innerHTML =
+      (persi.length ? `⚠️ Senza campo corrispondente in “${esc(a.nome)}” (restano nascosti nel ticket): <strong>${persi.map(esc).join(', ')}</strong>.<br>` : '✔ Tutti i campi compilati hanno una corrispondenza.<br>') +
+      (nuoveOpzioni ? `${nuoveOpzioni} opzioni nuove verranno aggiunte alla raccolta di arrivo.` : '');
+  };
+  m.addEventListener('change', aggiorna); aggiorna();
+  m.querySelectorAll('[data-azione="chiudi"]').forEach(b => b.addEventListener('click', () => apriTicket(el.id)));
+  m.querySelector('#sp-ok').addEventListener('click', async () => {
+    const a = _defs.find(d => d.id === m.querySelector('input[name="sp-dest"]:checked')?.value); if (!a) return;
+    const { campi } = convertiCampi(el, da, a);
+    await salvaDefs();                           // le eventuali opzioni nuove
+    await aggiornaElemento(el.id, { raccoltaId: a.id, campi });
+    log(`Ticket “${el.titolo}” spostato da ${da.nome} a ${a.nome}`, 'modifica');
+    chiudiOverlay();
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   STATO IN BLOCCO (0.036, una tantum)
+   Dove il campo “OK?” è spuntato → Stato = Completato; altrimenti → In lavorazione.
+   Si tocca solo il campo Stato: la data di modifica resta lo stesso giorno.
+═══════════════════════════════════════════════════════════ */
+async function pianoStatoBlocco() {
+  await caricaDefs();
+  const tutti = await getElementiTutti();
+  const piano = [];
+  for (const r of _defs) {
+    const stato = r.campi.find(c => /^stato$/i.test(c.nome.trim()) && c.tipo === 'selezione');
+    if (!stato) { piano.push({ r, nessunoStato: true, righe: [] }); continue; }
+    const ok = r.campi.find(c => /^ok\??$/i.test(c.nome.trim()));
+    const righe = tutti.filter(e => e.raccoltaId === r.id).map(e => {
+      const chiuso = ok ? !!e.campi?.[ok.id] : !!e.completato;
+      return { e, chiuso, attuale: e.campi?.[stato.id] };
+    });
+    piano.push({ r, stato, ok, righe });
+  }
+  return piano;
+}
+const trovaOpz = (campo, re) => campo.opzioni.find(o => re.test(norm(o.label)));
+
+export async function anteprimaStatoBlocco() {
+  const piano = await pianoStatoBlocco();
+  let completati = 0, lavorazione = 0, daCambiare = 0; const note = [];
+  for (const p of piano) {
+    if (p.nessunoStato) { note.push(`“${p.r.nome}”: nessun campo Stato, saltata`); continue; }
+    if (!p.ok) note.push(`“${p.r.nome}”: nessun campo OK?, uso il flag Completato del ticket`);
+    const optC = trovaOpz(p.stato, /^completat[oa]$/), optL = trovaOpz(p.stato, /^in lavorazione$/);
+    for (const x of p.righe) {
+      x.chiuso ? completati++ : lavorazione++;
+      const voluto = x.chiuso ? optC?.id : optL?.id;
+      if (!voluto || x.attuale !== voluto) daCambiare++;
+    }
+  }
+  return { completati, lavorazione, daCambiare, note };
+}
+
+export async function applicaStatoBlocco() {
+  const piano = await pianoStatoBlocco();
+  let n = 0; const ids = [];
+  for (const p of piano) {
+    if (p.nessunoStato) continue;
+    let optC = trovaOpz(p.stato, /^completat[oa]$/), optL = trovaOpz(p.stato, /^in lavorazione$/);
+    if (!optC) { optC = { id: uid(), label: 'Completato', colore: 4 }; p.stato.opzioni.push(optC); }
+    if (!optL) { optL = { id: uid(), label: 'In lavorazione', colore: 2 }; p.stato.opzioni.push(optL); }
+    for (const x of p.righe) {
+      const voluto = x.chiuso ? optC.id : optL.id;
+      if (x.attuale === voluto) continue;
+      // la data di modifica avanza di 1 millisecondo: resta lo stesso giorno (la colonna “Ultima modifica” non cambia)
+      // ma la sincronizzazione riconosce la voce come più recente e la porta anche sugli altri dispositivi
+      const nuovaData = new Date((Date.parse(x.e.updatedAt) || Date.now()) + 1).toISOString();
+      await scriviElementoGrezzo({ ...x.e, updatedAt: nuovaData, campi: { ...(x.e.campi || {}), [p.stato.id]: voluto } });
+      ids.push(x.e.id); n++;
+    }
+  }
+  await salvaDefs();
+  segnalaModificati(ids);
+  log(`Stato in blocco: ${n} ticket aggiornati`, 'modifica');
+  return n;
 }

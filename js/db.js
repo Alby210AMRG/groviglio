@@ -111,7 +111,16 @@ function diffCron(vecchio, up) {
   if ('commenti' in up && (up.commenti || []).length > (vecchio.commenti || []).length) voce('commenti+', '', '');
   return out;
 }
+/* Cestino (0.036): prima di cancellare un elemento se ne tiene una copia locale (vedi cestino.js) */
+let _hookCestino = null;
+export const setHookCestino = f => { _hookCestino = f; };
+/* Rimette nel database un elemento preso dal cestino e lo segnala alla sincronizzazione */
+export async function ripristinaElemento(el) {
+  await promisify(tx(STORES.elementi, 'readwrite').put({ ...el, updatedAt: new Date().toISOString() }));
+  seg('el', el.id);
+}
 export const segnalaEliminati = ids => ids.forEach(id => seg('del', id));
+export const segnalaModificati = ids => ids.forEach(id => seg('el', id));
 /* Scritture “grezze” usate dalla sync: non rimettono l'elemento tra le modifiche da inviare */
 export const scriviElementoGrezzo = el => promisify(tx(STORES.elementi, 'readwrite').put(el));
 export const eliminaElementoGrezzo = id => promisify(tx(STORES.elementi, 'readwrite').delete(id));
@@ -223,9 +232,10 @@ export async function impostaSpazio(id, sid) {
 }
 
 export async function eliminaElemento(id) {
+  { const copia = await promisify(tx(STORES.elementi).get(id)); if (copia && _hookCestino) { try { await _hookCestino(copia); } catch (_) { /* il cestino non deve bloccare l'eliminazione */ } } }
   { const prima = await promisify(tx(STORES.elementi).get(id)); if (prima?.spazio) _hookAttivita?.({ tipo: 'elimina', id, titolo: prima.titolo }); }
   // Ri-assegna i figli diretti alla radice
-  const tutti = await getElementi();
+  const tutti = await getElementiTutti();
   for (const el of tutti) {
     if (el.parentId === id) {
       await aggiornaElemento(el.id, { parentId: null });
@@ -238,6 +248,28 @@ export async function eliminaElemento(id) {
   }
   await promisify(tx(STORES.elementi, 'readwrite').delete(id));
   seg('del', id);
+}
+
+/* Eliminazione di molti elementi in un colpo solo (una sola scansione): usata da “Elimina filtrati” e dall'eliminazione di una raccolta */
+export async function eliminaElementi(ids) {
+  const set = new Set(ids);
+  const tutti = await getElementiTutti();
+  for (const el of tutti) {
+    if (!set.has(el.id)) continue;
+    if (_hookCestino) { try { await _hookCestino(el); } catch (_) { /* non blocca */ } }
+    if (el.spazio) _hookAttivita?.({ tipo: 'elimina', id: el.id, titolo: el.titolo });
+  }
+  for (const el of tutti) {
+    if (set.has(el.id)) continue;
+    const patch = {};
+    if (set.has(el.parentId)) patch.parentId = null;
+    if (el.collegamenti?.some(c => set.has(c))) patch.collegamenti = el.collegamenti.filter(c => !set.has(c));
+    if (Object.keys(patch).length) await aggiornaElemento(el.id, patch);
+  }
+  const os = tx(STORES.elementi, 'readwrite');
+  ids.forEach(id => os.delete(id));
+  await new Promise((ok, ko) => { os.transaction.oncomplete = ok; os.transaction.onerror = () => ko(os.transaction.error); });
+  ids.forEach(id => seg('del', id));
 }
 
 export async function cercaElementi(query) {

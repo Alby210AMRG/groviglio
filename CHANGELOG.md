@@ -5,6 +5,18 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.036
+- **Cestino** (menu, sopra Registro): ogni elemento eliminato (ticket, task, note, idee, progetti, eventi) resta qui per N giorni (Impostazioni › Backup e ripristino, default 30) e si può ripristinare; il cestino è locale al dispositivo
+- **Dettaglio ticket**: i campi stanno in una sezione "Dettagli" a comparsa (chiusa all'apertura); Collegamenti, Diario e Immagini restano sempre visibili. Campi in griglia adattiva, pulsante "Apri tracking" accanto al numero
+- Nascosti in automatico i campi importati da Anytype "OK?", "Creazione", "Origin" e "URL tracking" (si possono rimostrare da ⚙️ Campi)
+- **Sposta ticket** in un'altra raccolta (📂 Sposta in…): i valori passano ai campi con lo stesso nome e tipo, con anteprima di cosa non ha corrispondenza
+- **Stato in blocco** (Impostazioni › Ticket): "OK?" spuntato → Completato, altrimenti → In lavorazione, con anteprima e backup prima
+- **Elimina filtrati** non funzionava (errore interno): corretto, ora si chiama "Elimina i N visibili", passa dal Cestino; aggiunto "Azzera filtri"
+- **Backup automatico**: modalità Automatico con ultime 5 copie interne e, su PC Chrome/Edge, scrittura in una cartella scelta; nuova frequenza "Ogni 7 giorni"
+- **Dashboard**: stato della sincronizzazione Firebase (ok / in attesa / errore) e orario dell'ultima sincronizzazione
+
+---
+
 ## 0.035
 - **Cronologia** in ogni elemento condiviso (ticket, task, appunti): chi ha cambiato cosa e quando, es. "Stato: Da fare → In corso"
 - **Registro attività condivisa** (Registro › 👥 Attività condivisa): creazioni, modifiche, eliminazioni, condivisioni e aperture di ticket/task, con filtro per persona e tipo; un'apertura conta una volta ogni 10 minuti

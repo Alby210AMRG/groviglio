@@ -144,6 +144,7 @@ export async function navigaA(vista) {
     dashboard:    'Dashboard scadenze',
     calendario:   'Calendario',
     task:         'Task',
+    cestino:      'Cestino',
     registro:     'Registro e diagnostica',
     raccolte:     'Raccolte ticket',
     statistiche:  'Statistiche ticket',
@@ -165,6 +166,7 @@ export async function navigaA(vista) {
   // Carica contenuto vista
   switch (vista) {
     case 'dashboard':    await renderDashboard(); break;
+    case 'cestino':      await (await import('./cestino.js')).renderCestino(); break;
     case 'registro':     await (await import('./registro.js')).renderRegistro(); break;
     case 'calendario':   await (await import('./calendario.js')).renderCalendario(); break;
     case 'task':         await (await import('./task.js')).renderTask(); break;
@@ -1729,6 +1731,8 @@ async function renderImpostazioni() {
   const providerAI    = providerValido(await getImpostazione('providerAI', 'claude'));
   const blocchiProvider = (await Promise.all(ELENCO_PROVIDER.map(htmlBloccoProvider))).join('');
   const backupFreq    = await getImpostazione('backupFrequenza', 24);
+  const backupModo    = await getImpostazione('backupModo', 'notifica');
+  const cestinoGiorni = await getImpostazione('cestinoGiorni', 30);
   const temaSalvato   = await getImpostazione('tema', 'dark');
   const tema          = temaSalvato === 'light' ? 'light' : 'dark';   // dracula e altri vecchi temi -> scuro
   const fontSize      = await getImpostazione('fontSize', '1x');
@@ -1841,6 +1845,48 @@ async function renderImpostazioni() {
               <option value="12" ${backupFreq==12 ? 'selected':''}>Ogni 12 ore</option>
               <option value="24" ${backupFreq==24 ? 'selected':''}>Ogni giorno</option>
               <option value="72" ${backupFreq==72 ? 'selected':''}>Ogni 3 giorni</option>
+              <option value="168" ${backupFreq==168 ? 'selected':''}>Ogni 7 giorni</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">🤖</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Come si fa il backup</div>
+            <div class="settings-item-desc"><strong>Avvisami</strong>: compare un banner e scarichi tu il file. <strong>Automatico</strong>: salva da solo le ultime 5 copie dentro l'app e, se scegli una cartella (solo PC con Chrome o Edge), anche un file JSON lì.</div>
+          </div>
+          <div class="settings-item-ctrl">
+            <select class="toolbar-select" id="sel-backup-modo" style="padding:6px 12px">
+              <option value="notifica" ${backupModo==='notifica' ? 'selected':''}>Avvisami</option>
+              <option value="auto" ${backupModo==='auto' ? 'selected':''}>Automatico</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settings-item stack" id="backup-auto-box">
+          <div class="settings-item-icon">📁</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Cartella e copie automatiche</div>
+            <div class="settings-item-desc" id="backup-auto-stato">Carico…</div>
+          </div>
+          <div class="settings-item-ctrl">
+            <button class="btn btn-secondary" id="btn-backup-cartella">📁 Scegli cartella</button>
+            <button class="btn btn-ghost" id="btn-backup-scollega" hidden>Scollega</button>
+            <button class="btn btn-primary" id="btn-backup-ora">💾 Salva ora</button>
+          </div>
+          <div id="backup-copie" class="backup-copie"></div>
+        </div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">🗑️</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Cestino: giorni di conservazione</div>
+            <div class="settings-item-desc">Gli elementi eliminati restano nel Cestino (menu a sinistra) per questo tempo, poi spariscono. Il cestino è solo su questo dispositivo.</div>
+          </div>
+          <div class="settings-item-ctrl">
+            <select class="toolbar-select" id="sel-cestino-giorni" style="padding:6px 12px">
+              ${[[0, 'Disattivato (elimina subito)'], [7, '7 giorni'], [14, '14 giorni'], [30, '30 giorni'], [60, '60 giorni'], [90, '90 giorni']].map(([v, l]) => `<option value="${v}" ${cestinoGiorni == v ? 'selected' : ''}>${l}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -1917,6 +1963,15 @@ async function renderImpostazioni() {
 
       <div class="settings-section">
         <div class="settings-section-title" data-accordion="ticket">🎫 Ticket: import, esportazioni e archivio</div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">🔄</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Stato in blocco (una tantum)</div>
+            <div class="settings-item-desc">Ticket con “OK?” spuntato → Stato <strong>Completato</strong>; tutti gli altri → <strong>In lavorazione</strong>. Prima ti mostro quanti cambiano e ti chiedo di scaricare un backup.</div>
+          </div>
+          <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-stato-blocco">🔄 Prepara</button></div>
+        </div>
 
         <div class="settings-item">
           <div class="settings-item-icon">🔎</div>
@@ -2341,6 +2396,60 @@ function setupImpostazioniListeners() {
   document.getElementById('btn-salva-api')?.addEventListener('click', async () => {
     await salvaCampiAI();
     mostraToast('✅ Impostazioni AI salvate', 'success');
+  });
+
+  // Cestino: giorni di conservazione
+  document.getElementById('sel-cestino-giorni')?.addEventListener('change', async e => {
+    await setImpostazione('cestinoGiorni', parseInt(e.target.value));
+    mostraToast('Conservazione del cestino aggiornata', 'info');
+  });
+  // Backup: modalità, cartella, copie interne
+  document.getElementById('sel-backup-modo')?.addEventListener('change', async e => {
+    (await import('./backup.js')).setModoBackup(e.target.value); mostraToast(e.target.value === 'auto' ? 'Backup automatico attivo' : 'Backup con avviso', 'info');
+  });
+  const bk = () => import('./backup.js');
+  const disegnaBackupAuto = async () => {
+    const box = document.getElementById('backup-auto-stato'); if (!box) return;
+    const m = await bk(); const c = await m.statoCartella(); const copie = await m.elencoCopie();
+    const ultima = await getImpostazione('backupUltimaVolta', null);
+    const txt = { 'non-supportata': 'Cartella non disponibile su questo dispositivo (serve Chrome o Edge su PC): restano le copie interne.', nessuna: 'Nessuna cartella scelta: il backup automatico tiene solo le copie interne.', ok: `Cartella: <strong>${c.nome}</strong> (accesso attivo).`, 'serve-permesso': `Cartella: <strong>${c.nome}</strong>. Il browser chiede di riconfermare l'accesso al prossimo backup.` }[c.stato];
+    box.innerHTML = `${txt}<br>Ultimo backup: ${ultima ? new Date(ultima).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai'}.`;
+    document.getElementById('btn-backup-cartella').hidden = c.stato === 'non-supportata';
+    document.getElementById('btn-backup-cartella').textContent = c.stato === 'nessuna' ? '📁 Scegli cartella' : '📁 Cambia cartella';
+    document.getElementById('btn-backup-scollega').hidden = !['ok', 'serve-permesso'].includes(c.stato);
+    document.getElementById('backup-copie').innerHTML = copie.length
+      ? `<div class="rac-m-info">Copie interne (ultime ${copie.length}):</div>` + copie.map(x => `<div class="backup-copia"><span>${new Date(x.id).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })} · ${x.n} elementi · ${(x.byte / 1048576).toFixed(2)} MB</span><button class="btn btn-ghost" data-copia="${x.id}">⬇ Scarica</button></div>`).join('')
+      : '<div class="rac-m-info">Nessuna copia interna ancora.</div>';
+    document.querySelectorAll('[data-copia]').forEach(b => b.addEventListener('click', async () => (await bk()).scaricaCopia(b.dataset.copia)));
+  };
+  disegnaBackupAuto();
+  document.getElementById('btn-backup-cartella')?.addEventListener('click', async () => {
+    try { const n = await (await bk()).scegliCartella(); mostraToast(`📁 Cartella “${n}” collegata`, 'success'); } catch (e) { if (e.name !== 'AbortError') mostraToast('❌ ' + e.message, 'error'); }
+    disegnaBackupAuto();
+  });
+  document.getElementById('btn-backup-scollega')?.addEventListener('click', async () => { await (await bk()).scollegaCartella(); disegnaBackupAuto(); });
+  document.getElementById('btn-backup-ora')?.addEventListener('click', async e => {
+    const bt = e.currentTarget; bt.disabled = true;
+    try {
+      const m = await bk(); let es = await m.backupAutomaticoOra();
+      if (es.cartella === 'serve-permesso' && await m.riautorizzaCartella()) es = await m.backupAutomaticoOra();
+      mostraToast(es.cartella === 'scritta' ? `✅ Salvato: copia interna e cartella “${es.nomeCartella}”` : es.cartella === 'errore' ? '⚠️ Copia interna ok, cartella non riuscita: ' + es.errore : '✅ Copia interna salvata', es.cartella === 'errore' ? 'error' : 'success');
+    } catch (err) { mostraToast('❌ ' + err.message, 'error'); }
+    bt.disabled = false; disegnaBackupAuto();
+  });
+  // Stato in blocco
+  document.getElementById('btn-stato-blocco')?.addEventListener('click', async e => {
+    const bt = e.currentTarget; bt.disabled = true;
+    try {
+      const r = await import('./raccolte.js'); const a = await r.anteprimaStatoBlocco();
+      if (!a.daCambiare) { alert('Nessun ticket da cambiare: lo Stato è già coerente con “OK?”.' + (a.note.length ? '\n\n' + a.note.join('\n') : '')); return; }
+      if (!confirm(`Stato in blocco\n\n• ${a.completati} ticket con OK? spuntato → Completato\n• ${a.lavorazione} ticket senza OK? → In lavorazione\n• ${a.daCambiare} ticket cambieranno davvero\n${a.note.length ? '\n' + a.note.join('\n') + '\n' : ''}\nContinuando scarico prima un backup completo. Proseguire?`)) return;
+      const m = await import('./backup.js'); const es = await m.backupAutomaticoOra();
+      const copie = await m.elencoCopie(); if (copie[0]) await m.scaricaCopia(copie[0].id);
+      const n = await r.applicaStatoBlocco();
+      mostraToast(`✅ Stato aggiornato su ${n} ticket (backup scaricato)`, 'success');
+    } catch (err) { mostraToast('❌ ' + err.message, 'error'); }
+    bt.disabled = false;
   });
 
   // Backup frequenza

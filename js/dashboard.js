@@ -146,6 +146,7 @@ export async function renderDashboard() {
   container.innerHTML = `
     <div class="dash-wrap">
       <div class="dash-intro">Scadenze di ticket, progetti e task, più eventi e compleanni. Tocca un blocco per vedere l'elenco.</div>
+      <div class="dash-sync" id="dash-sync"></div>
       ${schede}
       <div class="dash-chips">${chips}</div>
       <div class="dash-lista">
@@ -156,6 +157,7 @@ export async function renderDashboard() {
       <div class="dash-dati" id="dash-dati"></div>
     </div>`;
   caricaDimensioni(container.querySelector('#dash-dati'));
+  aggiornaStatoSync();
 
   container.querySelectorAll('[data-bucket]').forEach(b =>
     b.addEventListener('click', () => { _bucket = b.dataset.bucket; renderDashboard(); }));
@@ -164,6 +166,37 @@ export async function renderDashboard() {
   container.querySelectorAll('[data-id]').forEach(b =>
     b.addEventListener('click', async () => b.dataset.k ? (await import('./calendario.js')).apriVoce(b.dataset.id, b.dataset.k) : _callbacks.onApri?.(b.dataset.id)));
 }
+
+/* Stato della sincronizzazione Firebase (0.036): visibile solo se l'utente l'ha configurata */
+function fa(iso) {
+  if (!iso) return 'mai';
+  const d = new Date(iso), min = Math.round((Date.now() - d.getTime()) / 60000);
+  const ora = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  if (min < 1) return 'adesso';
+  if (min < 60) return `${min} min fa (${ora})`;
+  const oggi = new Date(); const ieri = new Date(Date.now() - 86400000);
+  if (d.toDateString() === oggi.toDateString()) return `oggi alle ${ora}`;
+  if (d.toDateString() === ieri.toDateString()) return `ieri alle ${ora}`;
+  return `${d.toLocaleDateString('it-IT')} alle ${ora}`;
+}
+export async function aggiornaStatoSync() {
+  const box = document.getElementById('dash-sync'); if (!box) return;
+  try {
+    const s = (await import('./sync.js')).statoSync();
+    if (!s.configurato) { box.hidden = true; return; }
+    box.hidden = false;
+    let cls = 'ok', testo;
+    if (!s.collegato) { cls = 'avviso'; testo = '⚠️ Firebase non collegato: accedi da Impostazioni › Sincronizzazione.'; }
+    else if (s.inCorso) { cls = 'corso'; testo = '🔄 Sincronizzazione in corso…'; }
+    else if (s.errore) { cls = 'errore'; testo = `❌ Ultima sincronizzazione non riuscita: ${esc(String(s.errore).slice(0, 140))}`; }
+    else if (s.inAttesa > 0) { cls = 'avviso'; testo = `⏳ ${s.inAttesa} modifiche in attesa di invio · ultima sincronizzazione ${fa(s.ultimaSync)}`; }
+    else testo = `✅ Sincronizzazione ok · ultima ${fa(s.ultimaSync)}`;
+    box.className = `dash-sync ${cls}`;
+    box.innerHTML = `<span>☁️ ${s.collegato ? esc(s.email || '') : ''}</span><span class="dash-sync-testo">${testo}</span>`;
+  } catch (_) { box.hidden = true; }
+}
+document.addEventListener('sync-stato', () => { if (document.getElementById('dash-sync')) aggiornaStatoSync(); });
+setInterval(() => { if (document.getElementById('dash-sync') && document.getElementById('view-dashboard')?.classList.contains('active')) aggiornaStatoSync(); }, 30000);
 
 /* Riquadro "Dati": peso del Live, dello Storico e (in futuro) di Firebase */
 const LIMITE_FIREBASE = 1024 * 1024 * 1024;   // 1 GiB del piano gratuito Spark (valore indicativo)
