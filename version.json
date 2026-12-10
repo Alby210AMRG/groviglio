@@ -1,5 +1,5 @@
 {
-  "version": "0.034",
+  "version": "0.035",
   "date": "2026-12-10",
-  "changelog": "Task condivisibili (lavagna Da fare/In corso/Fatto, assegnatario, checklist, commenti con menzioni), collegamenti tra ticket, task e appunti, Mappa collegamenti anche con i ticket collegati."
+  "changelog": "Cronologia delle modifiche e registro attività condiviso (chi, quando, cosa, anche le aperture), campi personalizzati e maschera \"Nuovo task\", Zona pericolosa con parola e attesa."
 }

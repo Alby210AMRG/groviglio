@@ -4,6 +4,8 @@
    Serve a capire cosa è successo e a segnalare un problema: il rapporto diagnostico si copia o si scarica.
    Nessuna chiave API o password compare nel registro o nel rapporto.
    ============================================================ */
+import { getAttivita, spazioAttivo } from './sync.js';
+import { iconaAttivita, verboAttivita, dettaglioAttivita, chiBreve, quando } from './cronologia.js';
 import { getLog, getUltimeModifiche, cancellaLog, TIPO_META } from './logger.js';
 import { getElementiTutti, getImpostazione } from './db.js';
 import { VERSION_LOCALE } from './updater.js';
@@ -53,11 +55,11 @@ export async function renderRegistro() {
   const box = document.getElementById('registro-container'); if (!box) return;
   const tab = (id, lbl) => `<button type="button" class="rac-tab${_tab === id ? ' attivo' : ''}" data-tab="${id}">${lbl}</button>`;
   box.innerHTML = `<div class="reg-wrap">
-    <div class="reg-testa"><div class="rac-tabs">${tab('eventi', '📋 Eventi')}${tab('modifiche', '🕐 Ultime modifiche')}${tab('diagnostica', '🩺 Diagnostica')}</div></div>
+    <div class="reg-testa"><div class="rac-tabs">${tab('eventi', '📋 Eventi')}${tab('modifiche', '🕐 Ultime modifiche')}${spazioAttivo() ? tab('attivita', '👥 Attività condivisa') : ''}${tab('diagnostica', '🩺 Diagnostica')}</div></div>
     <div id="reg-corpo"></div></div>`;
   box.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { _tab = b.dataset.tab; renderRegistro(); }));
   const corpo = box.querySelector('#reg-corpo');
-  if (_tab === 'eventi') eventi(corpo); else if (_tab === 'modifiche') modifiche(corpo); else await diagnostica(corpo);
+  if (_tab === 'eventi') eventi(corpo); else if (_tab === 'modifiche') modifiche(corpo); else if (_tab === 'attivita' && spazioAttivo()) attivita(corpo); else await diagnostica(corpo);
 }
 
 function eventi(corpo) {
@@ -85,6 +87,23 @@ function eventi(corpo) {
   corpo.querySelector('#reg-scarica').onclick = () => scarica(`Groviglio-registro-${new Date().toISOString().slice(0, 10)}.txt`, testoLog(filtrate()));
   corpo.querySelector('#reg-aggiorna').onclick = () => renderRegistro();
   corpo.querySelector('#reg-cancella').onclick = async () => { if (confirm('Svuotare il registro degli eventi?')) { await cancellaLog(); renderRegistro(); } };
+}
+
+/* Attività condivisa: chi ha fatto cosa sugli elementi dello spazio condiviso */
+let _chi = '', _tipoAtt = '';
+function attivita(corpo) {
+  const tutte = getAttivita(), persone = [...new Set(tutte.map(r => r.chi).filter(Boolean))];
+  const l = tutte.filter(r => (!_chi || r.chi === _chi) && (!_tipoAtt || r.tipo === _tipoAtt)).slice(0, 200);
+  const tipi = [['', 'Tutto'], ['modifica', '✏️ Modifiche'], ['crea', '➕ Creazioni'], ['apre', '👁️ Aperture'], ['elimina', '🗑️ Eliminazioni'], ['condivide', '🤝 Condivisioni']];
+  corpo.innerHTML = `<div class="reg-info">Cosa succede nello spazio “${esc(spazioAttivo().nome)}”: chi ha creato, modificato, aperto o eliminato elementi condivisi (ultime ${tutte.length}, si conservano 500). Un clic apre l'elemento.</div>
+    <div class="reg-barra"><select class="form-select" id="att-chi"><option value="">Tutte le persone</option>${persone.map(p => `<option value="${esc(p)}" ${p === _chi ? 'selected' : ''}>${esc(chiBreve(p))}</option>`).join('')}</select></div>
+    <div class="dash-chips">${tipi.map(([v, t]) => `<button class="dash-chip${_tipoAtt === v ? ' attivo' : ''}" data-t="${v}" type="button">${t}</button>`).join('')}</div>
+    <div class="reg-lista">${l.length ? l.map(r => `<div class="reg-riga reg-click" data-el="${esc(r.el)}"><span class="reg-ico">${iconaAttivita(r.tipo)}</span>
+      <span class="reg-tipo">${esc(chiBreve(r.chi))}</span><div class="reg-msg">${esc(verboAttivita(r.tipo))} <strong>${esc(r.titolo || '(senza titolo)')}</strong>${r.voci?.length ? `<div class="reg-n" style="display:block;margin-top:2px">${esc(dettaglioAttivita(r))}</div>` : ''}</div><span class="reg-ora">${esc(quando(r.q))}</span></div>`).join('') : '<div class="dash-vuoto">Ancora nessuna attività.</div>'}</div>`;
+  corpo.querySelector('#att-chi').onchange = e => { _chi = e.target.value; attivita(corpo); };
+  corpo.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { _tipoAtt = b.dataset.t; attivita(corpo); });
+  corpo.querySelectorAll('[data-el]').forEach(r => r.onclick = async () => { if (r.dataset.el) (await import('./collegamenti.js')).apriQualsiasi(r.dataset.el); });
+  if (!corpo._ascolto) { corpo._ascolto = true; document.addEventListener('attivita-cambiata', () => { if (_tab === 'attivita' && document.getElementById('reg-corpo') === corpo) attivita(corpo); }); }
 }
 
 function modifiche(corpo) {

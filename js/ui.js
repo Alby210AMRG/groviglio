@@ -22,6 +22,8 @@ import { initRaccolte, renderRaccolte, apriTicket } from './raccolte.js';
 import { spazioAttivo, isAdmin, puoEliminare } from './sync.js';
 import { impostaSpazio } from './db.js';
 import { apritori, montaCollegamenti, iconaDi } from './collegamenti.js';
+import { registraApertura } from './sync.js';
+import { montaCronologia } from './cronologia.js';
 import { comprimiImmagine, risparmio } from './immagini.js';
 import { htmlAssistente, collegaAssistente, contestoElemento } from './assistente.js';
 import { apriImportAnytype } from './anytype.js';
@@ -510,7 +512,9 @@ export async function apriDettaglio(id) {
     });
   });
 
-  montaCollegamenti(body.querySelector('#det-col'), el.id);   // collegamenti con ticket, task, appunti…
+  montaCollegamenti(body.querySelector('#det-col'), el.id);
+  montaCronologia(body.querySelector('#det-cron'), el.id);
+  registraApertura(el);   // collegamenti con ticket, task, appunti…
 
   // Nodi collegati → apri
   body.querySelectorAll('.connected-node-chip').forEach(chip => {
@@ -596,6 +600,7 @@ function renderDettaglio(el) {
 
       ${immaginiHTML}
       <div class="tk-sez" id="det-col"></div>
+      <div class="tk-sez" id="det-cron"></div>
     </div>`;
 }
 
@@ -1959,6 +1964,19 @@ async function renderImpostazioni() {
       <div class="settings-section settings-pericolo">
         <div class="settings-section-title" data-accordion="pericolo">⚠️ Zona pericolosa</div>
 
+        <div id="pericolo-gate" class="settings-item stack">
+          <div class="settings-item-icon">🔒</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Area protetta</div>
+            <div class="settings-item-desc">Qui c'è il reset del database: cancella tutto in modo irreversibile. Per sbloccare scrivi la parola <strong>PERICOLO</strong> e attendi 10 secondi.</div>
+          </div>
+          <div class="settings-item-ctrl">
+            <input class="form-input" id="pericolo-parola" placeholder="Scrivi PERICOLO" autocomplete="off" style="max-width:200px">
+            <button class="btn btn-secondary" id="btn-pericolo-sblocca">🔓 Sblocca</button>
+            <span id="pericolo-attesa" class="rac-m-info"></span>
+          </div>
+        </div>
+        <div id="pericolo-corpo" hidden>
         <div class="settings-item">
           <div class="settings-item-icon">🗑️</div>
           <div class="settings-item-info">
@@ -1970,6 +1988,7 @@ async function renderImpostazioni() {
           <div class="settings-item-ctrl">
             <button class="btn btn-danger" id="btn-reset">🗑️ Reset</button>
           </div>
+        </div>
         </div>
       </div>
 
@@ -2353,6 +2372,20 @@ function setupImpostazioniListeners() {
   document.getElementById('btn-chiavi-esporta')?.addEventListener('click', async () => (await import('./cifratura.js')).esportaChiaviCifrate());
   document.getElementById('btn-chiavi-importa')?.addEventListener('click', async () => (await import('./cifratura.js')).importaChiaviCifrate());
   document.getElementById('btn-trk')?.addEventListener('click', async () => (await import('./raccolte.js')).apriLinkTracking());
+  // Zona pericolosa: serve scrivere la parola e aspettare 10 secondi; poi si richiude da sola dopo 1 minuto
+  document.getElementById('btn-pericolo-sblocca')?.addEventListener('click', (e) => {
+    const bt = e.currentTarget, parola = document.getElementById('pericolo-parola'), info = document.getElementById('pericolo-attesa');
+    if (parola.value.trim().toUpperCase() !== 'PERICOLO') { info.textContent = '⚠️ Parola non corretta'; return; }
+    bt.disabled = true; parola.disabled = true; let n = 10;
+    const giro = setInterval(() => {
+      if (!document.getElementById('pericolo-gate')) { clearInterval(giro); return; }   // ho lasciato la pagina
+      if (--n > 0) { info.textContent = `⏳ Attendi ${n} secondi…`; return; }
+      clearInterval(giro); info.textContent = '';
+      document.getElementById('pericolo-gate').hidden = true; document.getElementById('pericolo-corpo').hidden = false;
+      setTimeout(() => { const g = document.getElementById('pericolo-gate'); if (g) { g.hidden = false; document.getElementById('pericolo-corpo').hidden = true; bt.disabled = false; parola.disabled = false; parola.value = ''; } }, 60000);
+    }, 1000);
+    info.textContent = `⏳ Attendi ${n} secondi…`;
+  });
   document.getElementById('btn-dbsize')?.addEventListener('click', async (e) => {
     const bt = e.currentTarget, box = document.getElementById('dbsize-risultato'), chiudi = document.getElementById('btn-dbsize-chiudi');
     bt.disabled = true; box.textContent = 'Calcolo…'; chiudi.hidden = false;

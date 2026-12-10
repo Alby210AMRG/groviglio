@@ -3549,3 +3549,12 @@ body {
 .tk-com { background: var(--surface-3); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-size: .88rem; overflow-wrap: anywhere; }
 .tk-com-meta { font-size: .72rem; color: var(--text-muted); margin-bottom: 3px; } .tk-menz { color: var(--accent-blue, #4DA3FF); font-weight: 600; }
 @media (max-width: 800px) { .tk-colonne { grid-template-columns: 1fr; } .tk-wrap { padding: 12px; } }
+
+/* ── 0.035: cronologia e registro attività ── */
+.cron summary { cursor: pointer; padding: 4px 0; } .cron-lista { margin-top: 6px; max-height: 220px; overflow-y: auto; }
+.cron-riga { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 4px 0; border-bottom: 1px dashed var(--border); font-size: .82rem; }
+.cron-chi { font-weight: 600; } .cron-q { color: var(--text-muted); font-size: .74rem; }
+
+.tkc-riga { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; } .tkc-riga [data-n] { flex: 2 1 160px; } .tkc-riga [data-t] { flex: 1 1 150px; } .tkc-opz { flex: 2 1 200px; }
+.tk-etichette { display: flex; flex-wrap: wrap; gap: 6px; } .rac-m-titolo.errore { outline: 2px solid var(--danger, #E04860); }
+#pericolo-gate[hidden], #pericolo-corpo[hidden] { display: none !important; }

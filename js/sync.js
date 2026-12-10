@@ -15,7 +15,7 @@
    ============================================================ */
 import {
   setHookModifica, getElemento, getElementiTutti, getImpostazione, setImpostazione,
-  scriviElementoGrezzo, eliminaElementoGrezzo, setImpostazioneGrezza, setUtenteSync,
+  scriviElementoGrezzo, eliminaElementoGrezzo, setImpostazioneGrezza, setUtenteSync, setHookAttivita,
 } from './db.js';
 import { log } from './logger.js';
 
@@ -23,14 +23,15 @@ import { log } from './logger.js';
    Viene salvata solo su questo dispositivo (impostazione locale 'syncConfig'). */
 let FB = null;            // { apiKey, projectId }
 const dbUrl = () => `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents`;
-const CHIAVI_IMPOSTAZIONI = new Set(['raccolte', 'trackingLink']);
+const CHIAVI_IMPOSTAZIONI = new Set(['raccolte', 'trackingLink', 'taskCampi']);
 const MAX_DOC = 950000;                     // limite Firestore ~1 MiB per documento
 const PAGINA = 500, BLOCCO = 200;
 
-let stato = { email: null, uid: null, refresh: null, lastPull: { elementi: null, impostazioni: null, s_elementi: null, s_impostazioni: null },
+let stato = { attivitaCoda: [], aperture: {}, email: null, uid: null, refresh: null, lastPull: { elementi: null, impostazioni: null, s_elementi: null, s_impostazioni: null, s_attivita: null },
   sporchi: [], impSporche: [], lapidi: {}, impT: {}, dim: {}, ultimaSync: null, errore: null, grandi: 0,
   spazio: null,      // spazio condiviso: { id, nome, admin:[email], membri:[email] }
   dove: {} };        // id → 'p' (privato) | 's' (condiviso): dove sta l'ultima copia inviata
+let _attivita = [];   // registro attività condiviso (copia locale, max 500)
 let _id = null, _scade = 0, _inCorso = false, _timer = null, _salva = null, _spazioT = 0;
 
 /* ─── Stato persistente (impostazione locale “syncStato”: non finisce nei backup) ─── */
@@ -72,6 +73,27 @@ function modificaLocale(tipo, id) {
   else if (tipo === 'imp') { if (!CHIAVI_IMPOSTAZIONI.has(id)) return; if (!stato.impSporche.includes(id)) stato.impSporche.push(id); }
   salvaStato(); pianifica(8000);
 }
+/* ─── Registro attività condiviso: chi ha fatto cosa sugli elementi condivisi ─── */
+export const getAttivita = () => [..._attivita];
+function registraAttivita({ tipo, id, titolo, voci }) {
+  if (!stato.uid || !stato.spazio) return;
+  const r = { id: crypto.randomUUID().replace(/-/g, '').slice(0, 14), q: new Date().toISOString(), chi: stato.email, tipo, el: id, titolo: titolo || '', ...(voci ? { voci } : {}) };
+  _attivita.unshift(r); _attivita = _attivita.slice(0, 500);
+  stato.attivitaCoda.push(r);
+  setImpostazioneGrezza('attivitaCondivise', _attivita).catch(() => {});
+  salvaStato(); pianifica(8000);
+  document.dispatchEvent(new CustomEvent('attivita-cambiata'));
+}
+/** Segna che l'utente ha aperto un elemento condiviso (una sola riga ogni 10 minuti per persona ed elemento) */
+export function registraApertura(el) {
+  if (!el?.spazio || !stato.spazio || !stato.uid) return;
+  const k = mail(stato.email) + '|' + el.id, ora = Date.now();
+  if (ora - (stato.aperture[k] || 0) < 10 * 60 * 1000) return;
+  stato.aperture[k] = ora;
+  for (const x of Object.keys(stato.aperture)) if (ora - stato.aperture[x] > 3600000) delete stato.aperture[x];
+  registraAttivita({ tipo: 'apre', id: el.id, titolo: el.titolo });
+}
+
 function pianifica(ms) { clearTimeout(_timer); _timer = setTimeout(() => sincronizza().catch(() => {}), ms); }
 
 /* ─── Accesso ────────────────────────────────────────────────── */
@@ -198,7 +220,7 @@ const canon = o => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !A
 const tsCampo = (el, f) => el._ft?.[f] ?? el._ft?._base ?? (Date.parse(el.updatedAt) || 0);
 export function unisci(loc, rem) {
   const out = { ...loc }, ft = {};
-  const NO = new Set(['id', '_ft', 'updatedAt', 'createdAt', 'diario', 'commenti', 'campi', 'spazio', 'proprietario', 'modificatoDa']);
+  const NO = new Set(['id', '_ft', 'updatedAt', 'createdAt', 'diario', 'commenti', 'cron', 'campi', 'spazio', 'proprietario', 'modificatoDa']);
   for (const f of new Set([...Object.keys(loc), ...Object.keys(rem)])) {
     if (NO.has(f)) continue;
     const tl = tsCampo(loc, f), tr = tsCampo(rem, f);
@@ -213,7 +235,7 @@ export function unisci(loc, rem) {
     if (loc._ft?.[k] != null || rem._ft?.[k] != null) ft[k] = Math.max(tl, tr);
   }
   out.campi = campi;
-  for (const nome of ['diario', 'commenti']) {      // note e commenti si sommano: non se ne perde nessuna
+  for (const nome of ['diario', 'commenti', 'cron']) {      // note e commenti si sommano: non se ne perde nessuna
     if (!(loc[nome] || rem[nome])) continue;
     const m = new Map(); for (const v of [...(rem[nome] || []), ...(loc[nome] || [])]) m.set(v.id, v);
     out[nome] = [...m.values()].sort((a, b) => String(a.creato || a.data).localeCompare(String(b.creato || b.data)));
@@ -272,9 +294,16 @@ export async function sincronizza() {
           }
         }
       });
+      if (sc === 's') {
+        let nuove = 0;
+        await scarica('s', 'attivita', async (id, j) => {
+          try { const r = JSON.parse(j); if (!_attivita.some(x => x.id === r.id)) { _attivita.push(r); nuove++; } } catch (_) { /* voce non valida */ }
+        });
+        if (nuove) { _attivita.sort((a, b) => String(b.q).localeCompare(String(a.q))); _attivita = _attivita.slice(0, 500); setImpostazioneGrezza('attivitaCondivise', _attivita).catch(() => {}); document.dispatchEvent(new CustomEvent('attivita-cambiata')); }
+      }
       await scarica(sc, 'impostazioni', async (chiave, j, t) => {
         const k = chiaveLP(sc, chiave);
-        if (!CHIAVI_IMPOSTAZIONI.has(chiave) || (sc === 's' && chiave !== 'raccolte') || t <= (stato.impT[k] || 0)) return;
+        if (!CHIAVI_IMPOSTAZIONI.has(chiave) || (sc === 's' && chiave !== 'raccolte' && chiave !== 'taskCampi') || t <= (stato.impT[k] || 0)) return;
         try {
           let v = JSON.parse(j);
           if (chiave === 'raccolte') {
@@ -302,6 +331,8 @@ export async function sincronizza() {
       if (prima && prima !== dest && !(prima === 's' && !isAdmin())) scritture.push(scritturaDoc(prima, 'elementi', id, '', Date.now(), true));
       scritture.push(scritturaDoc(dest, 'elementi', id, j, Date.parse(el.updatedAt) || Date.now(), false)); inviatiEl.push([id, j.length, dest]);
     }
+    if (sid) for (const r of stato.attivitaCoda) scritture.push(scritturaDoc('s', 'attivita', r.id, JSON.stringify(r), Date.parse(r.q) || Date.now(), false));
+    const nCoda = stato.attivitaCoda.length;
     for (const [id, v] of Object.entries(stato.lapidi)) { const L = typeof v === 'number' ? { t: v, s: 'p' } : v; if (L.s === 's' && !sid) continue; scritture.push(scritturaDoc(L.s, 'elementi', id, '', L.t, true)); }
     for (const k of [...stato.impSporche]) {
       const v = await getImpostazione(k, null); if (v == null) continue;
@@ -310,7 +341,10 @@ export async function sincronizza() {
         scritture.push(scritturaDoc('p', 'impostazioni', k, JSON.stringify(v.filter(r => !r.spazio)), t, false)); inviatiImp.push([k, t]);
         const cond = v.filter(r => r.spazio && r.spazio === sid);
         if (sid && (cond.length || stato.impT['s_raccolte'])) { scritture.push(scritturaDoc('s', 'impostazioni', k, JSON.stringify(cond), t, false)); stato.impT['s_raccolte'] = t; }
-      } else { scritture.push(scritturaDoc('p', 'impostazioni', k, JSON.stringify(v), t, false)); inviatiImp.push([k, t]); }
+      } else {
+        scritture.push(scritturaDoc('p', 'impostazioni', k, JSON.stringify(v), t, false)); inviatiImp.push([k, t]);
+        if (k === 'taskCampi' && sid && isAdmin()) { scritture.push(scritturaDoc('s', 'impostazioni', k, JSON.stringify(v), t, false)); stato.impT['s_taskCampi'] = t; }   // i campi dei task valgono per tutto lo spazio
+      }
     }
     for (let i = 0; i < scritture.length; i += BLOCCO)
       await fs(':commit', { writes: scritture.slice(i, i + BLOCCO) });
@@ -321,6 +355,7 @@ export async function sincronizza() {
     stato.impSporche = stato.impSporche.filter(k => !inviatiImp.some(([x]) => x === k));
     for (const id of Object.keys(stato.lapidi)) { delete stato.dim[id]; delete stato.dove[id]; }
     stato.lapidi = {};
+    if (sid) stato.attivitaCoda = stato.attivitaCoda.slice(nCoda);
 
     stato.ultimaSync = new Date().toISOString(); stato.errore = null;
     if (es.scaricati || es.eliminati) document.dispatchEvent(new CustomEvent('storico-cambiato'));
@@ -339,6 +374,8 @@ export async function initSync() {
   FB = await getImpostazione('syncConfig', null);
   if (!FB && stato.uid) { stato = { ...stato, uid: null, email: null, refresh: null }; }   // collegato con la vecchia versione: serve la configurazione
   setHookModifica(modificaLocale);
+  setHookAttivita(registraAttivita);
+  _attivita = (await getImpostazione('attivitaCondivise', [])) || [];
   window.addEventListener('online', () => pianifica(1500));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pianifica(1500); });
   setInterval(() => { if (stato.uid) sincronizza().catch(() => {}); }, 3 * 60 * 1000);

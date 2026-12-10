@@ -5,6 +5,13 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.035
+- **Cronologia** in ogni elemento condiviso (ticket, task, appunti): chi ha cambiato cosa e quando, es. "Stato: Da fare → In corso"
+- **Registro attività condivisa** (Registro › 👥 Attività condivisa): creazioni, modifiche, eliminazioni, condivisioni e aperture di ticket/task, con filtro per persona e tipo; un'apertura conta una volta ogni 10 minuti
+- **Nuovo task**: ora si apre la maschera completa nel programma (non più una finestra di dialogo), con checklist, campi e scadenza
+- **Campi dei task personalizzabili** (⚙️ Campi nella vista Task: testo, data, selezione, etichette, casella, link), validi per tutto lo spazio condiviso
+- **Zona pericolosa**: per sbloccare il reset del database serve scrivere PERICOLO e attendere 10 secondi
+
 ## 0.034
 - Nuova vista **Task**: lavagna Da fare · In corso · Fatto (trascina le schede), filtri "I miei task", condivisi e privati
 - Ogni task ha assegnatario, priorità, scadenza, checklist con avanzamento, commenti con @menzioni e collegamenti; si può condividere nello spazio condiviso

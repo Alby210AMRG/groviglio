@@ -86,6 +86,31 @@ const seg = (tipo, id) => { try { _hook && _hook(tipo, id); } catch (_) { /* la 
 /* Utente collegato alla sincronizzazione (email): serve a segnare chi modifica un elemento condiviso */
 let _utenteSync = null;
 export const setUtenteSync = e => { _utenteSync = e || null; };
+
+/* ── Cronologia delle modifiche (0.035): solo per gli elementi condivisi ── */
+let _nomiCampi = {};                       // id campo → nome, per scrivere “Tracking: A → B” invece dell'id
+export const registraNomiCampi = m => { Object.assign(_nomiCampi, m); };
+let _hookAttivita = null;                  // la sincronizzazione lo usa per il registro attività condiviso
+export const setHookAttivita = f => { _hookAttivita = f; };
+const breve = v => { if (v == null || v === '') return ''; const t = typeof v === 'string' ? v : JSON.stringify(v); return t.length > 70 ? t.slice(0, 70) + '…' : t; };
+const idCron = () => Math.random().toString(36).slice(2, 10);
+const CAMPI_CRON = ['titolo', 'stato', 'completato', 'assegnato', 'priorita', 'scadenza', 'tag', 'icona'];
+/** Elenco di “cosa è cambiato” tra la versione vecchia e le modifiche */
+function diffCron(vecchio, up) {
+  const q = new Date().toISOString(), c = _utenteSync || '', out = [], st = JSON.stringify;
+  const voce = (k, da, a, n) => out.push({ id: idCron(), q, c, k, da: breve(da), a: breve(a), ...(n ? { n } : {}) });
+  for (const k of CAMPI_CRON) if (k in up && st(vecchio[k] ?? null) !== st(up[k] ?? null)) voce(k, vecchio[k], up[k]);
+  if ('descrizione' in up && (vecchio.descrizione || '') !== (up.descrizione || '')) voce('descrizione', '', '');
+  if ('campi' in up) {
+    const a = vecchio.campi || {}, b = up.campi || {};
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (st(a[k] ?? null) !== st(b[k] ?? null)) voce('campi.' + k, a[k], b[k], _nomiCampi[k] || '');
+  }
+  if ('collegamenti' in up) { const d = (up.collegamenti || []).length - (vecchio.collegamenti || []).length; if (d) voce('collegamenti', '', d > 0 ? '+' + d : String(d)); }
+  if ('checklist' in up) { const a = vecchio.checklist || [], b = up.checklist || []; if (st(a) !== st(b)) voce('checklist', `${a.filter(x => x.fatto).length}/${a.length}`, `${b.filter(x => x.fatto).length}/${b.length}`); }
+  if ('diario' in up && (up.diario || []).length > (vecchio.diario || []).length) voce('diario+', '', '');
+  if ('commenti' in up && (up.commenti || []).length > (vecchio.commenti || []).length) voce('commenti+', '', '');
+  return out;
+}
 export const segnalaEliminati = ids => ids.forEach(id => seg('del', id));
 /* Scritture “grezze” usate dalla sync: non rimettono l'elemento tra le modifiche da inviare */
 export const scriviElementoGrezzo = el => promisify(tx(STORES.elementi, 'readwrite').put(el));
@@ -129,6 +154,7 @@ export async function creaElemento(dati) {
   };
   await promisify(tx(STORES.elementi, 'readwrite').add(elemento));
   seg('el', elemento.id);
+  if (elemento.spazio) _hookAttivita?.({ tipo: 'crea', id: elemento.id, titolo: elemento.titolo });
   return elemento;
 }
 
@@ -163,6 +189,11 @@ export async function aggiornaElemento(id, updates) {
   if (!esistente) throw new Error(`Elemento non trovato: ${id}`);
   const aggiornato = { ...esistente, ...updates, id, updatedAt: updates.updatedAt || new Date().toISOString() };   // updatedAt esplicito solo per gli import
   if (aggiornato.spazio) {
+    const voci = diffCron(esistente, updates);
+    if (voci.length) {
+      aggiornato.cron = [...(esistente.cron || []), ...voci].slice(-60);
+      _hookAttivita?.({ tipo: 'modifica', id, titolo: aggiornato.titolo, voci: voci.map(({ k, da, a, n }) => ({ k, da, a, n })) });
+    }
     /* Elemento condiviso: segno quando è cambiato ogni singolo campo, così due persone che modificano
        campi diversi non si sovrascrivono e sullo stesso campo vince l'ultima modifica */
     const adesso = Date.now(), ft = { ...(esistente._ft || { _base: adesso }) }, st = JSON.stringify;
@@ -188,9 +219,11 @@ export async function impostaSpazio(id, sid) {
   else { delete n.spazio; delete n._ft; delete n.proprietario; delete n.modificatoDa; }
   await promisify(tx(STORES.elementi, 'readwrite').put(n));
   seg('el', id);
+  _hookAttivita?.({ tipo: sid ? 'condivide' : 'privato', id, titolo: e.titolo });
 }
 
 export async function eliminaElemento(id) {
+  { const prima = await promisify(tx(STORES.elementi).get(id)); if (prima?.spazio) _hookAttivita?.({ tipo: 'elimina', id, titolo: prima.titolo }); }
   // Ri-assegna i figli diretti alla radice
   const tutti = await getElementi();
   for (const el of tutti) {

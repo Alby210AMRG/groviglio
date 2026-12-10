@@ -8,9 +8,10 @@
 
 import {
   getElementiTutti, openDB, getElemento, creaElemento, aggiornaElemento, eliminaElemento,
-  getImpostazione, setImpostazione, impostaSpazio, segnalaEliminati,
+  getImpostazione, setImpostazione, impostaSpazio, segnalaEliminati, registraNomiCampi,
 } from './db.js';
-import { spazioAttivo, isAdmin, puoEliminare } from './sync.js';
+import { spazioAttivo, isAdmin, puoEliminare, registraApertura } from './sync.js';
+import { montaCronologia } from './cronologia.js';
 import { apritori, montaCollegamenti } from './collegamenti.js';
 import { log } from './logger.js';
 import { apriImportAnytype, unificaPriorita, campoTecnico } from './anytype.js';
@@ -129,6 +130,7 @@ async function caricaDefs() {
   if (pulito) await salvaDefs();
   _trk = { ...TRACKING_BASE, ...((await getImpostazione('trackingLink', null)) || {}) };
   if (!_defs.some(d => d.id === _correnteId)) _correnteId = _defs[0].id;
+  for (const r of _defs) for (const c of r.campi) registraNomiCampi({ [c.id]: c.nome });   // per la cronologia delle modifiche
 }
 /* ─── Link di tracking per vettore ─────────────────────────────
    Impostazione 'trackingLink': { "ups": "https://…{tracking}" }. La chiave è il nome del vettore in minuscolo. */
@@ -759,6 +761,7 @@ export async function apriTicket(id, nuovo = false) {
       <div class="rac-campi">${r.campi.filter(c => !c.nascosto).map(disegnaCampo).join('')}</div>
 
       <div class="tk-sez" id="rac-col"></div>
+      <div class="tk-sez" id="rac-cron"></div>
 
       <div class="rac-diario">
         <div class="rac-diario-testa">
@@ -800,7 +803,9 @@ export async function apriTicket(id, nuovo = false) {
       <span class="rac-m-info">Creato il ${dataIt(el.createdAt)} · si salva da solo</span>
     </div>`;
 
-  montaCollegamenti(m.querySelector('#rac-col'), id);   // collegamenti con task, appunti, altri ticket
+  montaCollegamenti(m.querySelector('#rac-col'), id);
+  montaCronologia(m.querySelector('#rac-cron'), id);   // chi ha cambiato cosa (solo elementi condivisi)
+  registraApertura(el);                                // segna chi ha aperto il ticket (solo condivisi)   // collegamenti con task, appunti, altri ticket
 
   /* Diario: più recente in alto */
   const disegnaDiario = () => {
