@@ -1613,7 +1613,7 @@ body {
    IMPOSTAZIONI
 ══════════════════════════════════════════════════════════ */
 .settings-view {
-  max-width: 600px;
+  max-width: 980px;
   margin: 0 auto;
   padding: 24px 20px;
 }
@@ -3497,3 +3497,8 @@ body {
 .sp-regole { margin-top: 12px; font-size: .82rem; }
 .sp-regole summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 .btn[hidden] { display: none !important; }
+
+/* 0.033 – Impostazioni più larghe e ordinate */
+.settings-item.stack .settings-item-ctrl { flex: 1 1 100%; justify-content: flex-start; padding-left: 52px; }
+.settings-item-label { overflow-wrap: anywhere; }
+@media (max-width: 600px) { .settings-item.stack .settings-item-ctrl { padding-left: 0; } }

@@ -1805,9 +1805,8 @@ async function renderImpostazioni() {
         </div>
       </div>
 
-      <!-- Backup -->
       <div class="settings-section">
-        <div class="settings-section-title" data-accordion="backup">💾 Backup & Dati</div>
+        <div class="settings-section-title" data-accordion="backup">💾 Backup e ripristino</div>
 
         <div class="settings-item">
           <div class="settings-item-icon">⏰</div>
@@ -1850,6 +1849,87 @@ async function renderImpostazioni() {
         </div>
 
         <div class="settings-item">
+          <div class="settings-item-icon">🔐</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Chiavi API cifrate</div>
+            <div class="settings-item-desc">Salva o ripristina chiavi e indirizzi locali in un file protetto da password (AES-256)</div>
+          </div>
+          <div class="settings-item-ctrl">
+            <button class="btn btn-secondary" id="btn-chiavi-esporta">🔐 Esporta</button>
+            <button class="btn btn-secondary" id="btn-chiavi-importa">🔓 Importa</button>
+          </div>
+        </div>
+
+        <div class="settings-blocco">
+          <div class="settings-item settings-item-nobordo">
+            <div class="settings-item-icon">📏</div>
+            <div class="settings-item-info">
+              <div class="settings-item-label">Dimensione dei dati</div>
+              <div class="settings-item-desc">Quanto pesano ticket, appunti e chat su questo dispositivo</div>
+            </div>
+            <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-dbsize">📏 Calcola</button><button class="btn btn-ghost" id="btn-dbsize-chiudi" hidden>✕ Chiudi</button></div>
+          </div>
+          <div id="dbsize-risultato" class="settings-risultato"></div>
+        </div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">🗑️</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Reset database</div>
+            <div class="settings-item-desc" style="color:var(--danger)">
+              Elimina tutti i dati — IRREVERSIBILE
+            </div>
+          </div>
+          <div class="settings-item-ctrl">
+            <button class="btn btn-danger" id="btn-reset">🗑️ Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title" data-accordion="firebase">☁️ Sincronizzazione e spazio condiviso</div>
+
+        <div class="settings-blocco">
+          <div class="settings-item stack settings-item-nobordo">
+            <div class="settings-item-icon">☁️</div>
+            <div class="settings-item-info">
+              <div class="settings-item-label">Sincronizzazione Firebase</div>
+              <div class="settings-item-desc">Tiene allineati i tuoi dispositivi e, con lo spazio condiviso, permette di lavorare insieme ad altre persone. Lo Storico, la chat e le chiavi API restano solo su questo dispositivo.</div>
+            </div>
+            <div class="settings-item-ctrl">
+              <button class="btn btn-primary" id="btn-sync-accedi">☁️ Accedi</button>
+              <button class="btn btn-secondary" id="btn-sync-ora" hidden>🔄 Sincronizza ora</button>
+              <button class="btn btn-secondary" id="btn-sync-spazio" hidden>👥 Spazio condiviso</button>
+              <button class="btn btn-ghost" id="btn-sync-esci" hidden>Esci</button>
+            </div>
+          </div>
+          <div id="sync-stato" class="settings-risultato"></div>
+        </div>
+
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title" data-accordion="ticket">🎫 Ticket: import, esportazioni e archivio</div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">🔎</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Link tracking per vettore</div>
+            <div class="settings-item-desc">Indirizzo di tracciamento di UPS, DHL, GLS… con il numero scritto nel ticket</div>
+          </div>
+          <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-trk">🔎 Imposta</button></div>
+        </div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">📊</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Esporta i ticket in Excel</div>
+            <div class="settings-item-desc">Tutti i ticket (Live e Storico) con tutti i campi, un foglio per raccolta</div>
+          </div>
+          <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-excel">📊 Esporta</button></div>
+        </div>
+
+        <div class="settings-item">
           <div class="settings-item-icon">⬇️</div>
           <div class="settings-item-info">
             <div class="settings-item-label">Importa da Anytype</div>
@@ -1872,82 +1952,11 @@ async function renderImpostazioni() {
           </div>
         </div>
 
-        <div class="settings-blocco">
-          <div class="settings-item settings-item-nobordo">
-            <div class="settings-item-icon">📏</div>
-            <div class="settings-item-info">
-              <div class="settings-item-label">Dimensione dei dati</div>
-              <div class="settings-item-desc">Quanto pesano ticket, appunti e chat su questo dispositivo</div>
-            </div>
-            <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-dbsize">📏 Calcola</button></div>
-          </div>
-          <div id="dbsize-risultato" class="settings-risultato"></div>
-        </div>
-
-        <div class="settings-blocco">
-          <div class="settings-item settings-item-nobordo">
-            <div class="settings-item-icon">☁️</div>
-            <div class="settings-item-info">
-              <div class="settings-item-label">Sincronizzazione Firebase</div>
-              <div class="settings-item-desc">Tiene allineati i tuoi dispositivi (ticket, appunti, raccolte). Lo Storico resta locale.</div>
-            </div>
-            <div class="settings-item-ctrl">
-              <button class="btn btn-primary" id="btn-sync-accedi">☁️ Accedi</button>
-              <button class="btn btn-secondary" id="btn-sync-ora" hidden>🔄 Sincronizza ora</button>
-              <button class="btn btn-secondary" id="btn-sync-spazio" hidden>👥 Spazio condiviso</button>
-              <button class="btn btn-ghost" id="btn-sync-esci" hidden>Esci</button>
-            </div>
-          </div>
-          <div id="sync-stato" class="settings-risultato"></div>
-        </div>
-
-        <div class="settings-item">
-          <div class="settings-item-icon">📊</div>
-          <div class="settings-item-info">
-            <div class="settings-item-label">Esporta i ticket in Excel</div>
-            <div class="settings-item-desc">Tutti i ticket (Live e Storico) con tutti i campi, un foglio per raccolta</div>
-          </div>
-          <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-excel">📊 Esporta</button></div>
-        </div>
-
-        <div class="settings-item">
-          <div class="settings-item-icon">🔐</div>
-          <div class="settings-item-info">
-            <div class="settings-item-label">Chiavi API cifrate</div>
-            <div class="settings-item-desc">Salva o ripristina chiavi e indirizzi locali in un file protetto da password (AES-256)</div>
-          </div>
-          <div class="settings-item-ctrl">
-            <button class="btn btn-secondary" id="btn-chiavi-esporta">🔐 Esporta</button>
-            <button class="btn btn-secondary" id="btn-chiavi-importa">🔓 Importa</button>
-          </div>
-        </div>
-
-        <div class="settings-item">
-          <div class="settings-item-icon">🔎</div>
-          <div class="settings-item-info">
-            <div class="settings-item-label">Link tracking per vettore</div>
-            <div class="settings-item-desc">Indirizzo di tracciamento di UPS, DHL, GLS… con il numero scritto nel ticket</div>
-          </div>
-          <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-trk">🔎 Imposta</button></div>
-        </div>
-
-        <div class="settings-item">
-          <div class="settings-item-icon">🗑️</div>
-          <div class="settings-item-info">
-            <div class="settings-item-label">Reset database</div>
-            <div class="settings-item-desc" style="color:var(--danger)">
-              Elimina tutti i dati — IRREVERSIBILE
-            </div>
-          </div>
-          <div class="settings-item-ctrl">
-            <button class="btn btn-danger" id="btn-reset">🗑️ Reset</button>
-          </div>
-        </div>
       </div>
 
       <!-- Registro: ora è una voce a parte del menu -->
       <div class="settings-section">
-        <div class="settings-section-title">📋 Registro e diagnostica</div>
+        <div class="settings-section-title" data-accordion="registro">📋 Registro e diagnostica</div>
         <div class="settings-item">
           <div class="settings-item-icon">🩺</div>
           <div class="settings-item-info">
@@ -2326,10 +2335,15 @@ function setupImpostazioniListeners() {
   document.getElementById('btn-chiavi-importa')?.addEventListener('click', async () => (await import('./cifratura.js')).importaChiaviCifrate());
   document.getElementById('btn-trk')?.addEventListener('click', async () => (await import('./raccolte.js')).apriLinkTracking());
   document.getElementById('btn-dbsize')?.addEventListener('click', async (e) => {
-    const box = document.getElementById('dbsize-risultato'); e.target.disabled = true; box.textContent = 'Calcolo…';
+    const bt = e.currentTarget, box = document.getElementById('dbsize-risultato'), chiudi = document.getElementById('btn-dbsize-chiudi');
+    bt.disabled = true; box.textContent = 'Calcolo…'; chiudi.hidden = false;
     try { const { calcolaDimensioni, htmlDimensioni } = await import('./dbsize.js'); box.innerHTML = htmlDimensioni(await calcolaDimensioni()); }
     catch (err) { box.textContent = 'Non riesco a calcolare: ' + err.message; }
-    e.target.disabled = false;
+    bt.disabled = false; bt.textContent = '🔄 Ricalcola';
+  });
+  document.getElementById('btn-dbsize-chiudi')?.addEventListener('click', (e) => {
+    document.getElementById('dbsize-risultato').innerHTML = ''; e.currentTarget.hidden = true;
+    document.getElementById('btn-dbsize').textContent = '📏 Calcola';
   });
 
   document.getElementById('btn-apri-registro')?.addEventListener('click', () => navigaA('registro'));

@@ -5,6 +5,11 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.033
+- Impostazioni più larghe e divise in sezioni: Backup e ripristino · Sincronizzazione e spazio condiviso · Ticket (link tracking, Excel, Anytype, Storico) · Registro e diagnostica (ora richiudibile come le altre)
+- Sincronizzazione Firebase: pulsanti e testo a tutta larghezza, non più schiacciati
+- "Dimensione dei dati": dopo il calcolo compare il pulsante ✕ Chiudi e Calcola diventa Ricalcola
+
 ## 0.032
 - Spazio condiviso (Impostazioni › Sincronizzazione › 👥 Spazio condiviso): membri aggiunti per email, ruoli Amministratore e Utente, regole Firestore da incollare
 - Si condividono singoli elementi (🔒/🤝 nel dettaglio) o intere raccolte di ticket (🤝 Condividi); il resto resta privato
