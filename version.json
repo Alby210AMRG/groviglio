@@ -1,5 +1,5 @@
 {
-  "version": "0.033",
+  "version": "0.034",
   "date": "2026-12-10",
-  "changelog": "Impostazioni riorganizzate e più larghe: Backup e ripristino, Sincronizzazione e spazio condiviso, Ticket (tracking, Excel, Anytype, archivio), Registro richiudibile. \"Dimensione dei dati\" ora si può chiudere."
+  "changelog": "Task condivisibili (lavagna Da fare/In corso/Fatto, assegnatario, checklist, commenti con menzioni), collegamenti tra ticket, task e appunti, Mappa collegamenti anche con i ticket collegati."
 }

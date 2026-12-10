@@ -5,6 +5,13 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.034
+- Nuova vista **Task**: lavagna Da fare · In corso · Fatto (trascina le schede), filtri "I miei task", condivisi e privati
+- Ogni task ha assegnatario, priorità, scadenza, checklist con avanzamento, commenti con @menzioni e collegamenti; si può condividere nello spazio condiviso
+- **Collegamenti** tra ticket, task, appunti e progetti: da ogni dettaglio, bidirezionali
+- **Mappa collegamenti**: mostra anche i ticket, ma solo quelli collegati a qualcosa
+- Commenti e diario si sommano quando due persone scrivono insieme
+
 ## 0.033
 - Impostazioni più larghe e divise in sezioni: Backup e ripristino · Sincronizzazione e spazio condiviso · Ticket (link tracking, Excel, Anytype, Storico) · Registro e diagnostica (ora richiudibile come le altre)
 - Sincronizzazione Firebase: pulsanti e testo a tutta larghezza, non più schiacciati

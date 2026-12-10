@@ -198,7 +198,7 @@ const canon = o => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !A
 const tsCampo = (el, f) => el._ft?.[f] ?? el._ft?._base ?? (Date.parse(el.updatedAt) || 0);
 export function unisci(loc, rem) {
   const out = { ...loc }, ft = {};
-  const NO = new Set(['id', '_ft', 'updatedAt', 'createdAt', 'diario', 'campi', 'spazio', 'proprietario', 'modificatoDa']);
+  const NO = new Set(['id', '_ft', 'updatedAt', 'createdAt', 'diario', 'commenti', 'campi', 'spazio', 'proprietario', 'modificatoDa']);
   for (const f of new Set([...Object.keys(loc), ...Object.keys(rem)])) {
     if (NO.has(f)) continue;
     const tl = tsCampo(loc, f), tr = tsCampo(rem, f);
@@ -213,8 +213,11 @@ export function unisci(loc, rem) {
     if (loc._ft?.[k] != null || rem._ft?.[k] != null) ft[k] = Math.max(tl, tr);
   }
   out.campi = campi;
-  const dia = new Map(); for (const v of [...(rem.diario || []), ...(loc.diario || [])]) dia.set(v.id, v);
-  out.diario = [...dia.values()].sort((a, b) => String(a.creato || a.data).localeCompare(String(b.creato || b.data)));
+  for (const nome of ['diario', 'commenti']) {      // note e commenti si sommano: non se ne perde nessuna
+    if (!(loc[nome] || rem[nome])) continue;
+    const m = new Map(); for (const v of [...(rem[nome] || []), ...(loc[nome] || [])]) m.set(v.id, v);
+    out[nome] = [...m.values()].sort((a, b) => String(a.creato || a.data).localeCompare(String(b.creato || b.data)));
+  }
   ft._base = Math.min(loc._ft?._base ?? Infinity, rem._ft?._base ?? Infinity); if (!isFinite(ft._base)) delete ft._base;
   out._ft = ft;
   out.updatedAt = (Date.parse(rem.updatedAt) || 0) > (Date.parse(loc.updatedAt) || 0) ? rem.updatedAt : loc.updatedAt;

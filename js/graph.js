@@ -27,6 +27,7 @@ const TIPO_ICONE = {
   idea:          '💡',
   progetto:      '📁',
   task:     '✅',
+  ticket:   '🎫',
 };
 
 
@@ -136,7 +137,7 @@ export function initGrafo(elementi, onApriElemento) {
   });
 
   // Regioni del "cervello": un'area colorata per ogni tipo presente (nodo contenitore)
-  const REGIONI = { macroprogetto: 'Macroprogetti', progetto: 'Progetti', idea: 'Idee', nota: 'Note', task: 'Task' };
+  const REGIONI = { macroprogetto: 'Macroprogetti', progetto: 'Progetti', idea: 'Idee', nota: 'Note', task: 'Task', ticket: 'Ticket' };
   for (const tipo of [...new Set(elementi.map(e => e.tipo))]) {
     nodes.push({ data: { id: REGIONE_ID + tipo, regione: 1, label: `${TIPO_ICONE[tipo] || ''} ${REGIONI[tipo] || tipo}`, colore: TIPO_COLORI[tipo] || TIPO_COLORI.nota } });
   }
@@ -310,6 +311,12 @@ function buildStile() {
         'shape': 'round-rectangle',
         'border-width': 3,
       }
+    },
+
+    // Ticket: rettangolo con bordo pieno
+    {
+      selector: 'node[tipo="ticket"]',
+      style: { 'shape': 'cut-rectangle', 'border-width': 2 }
     },
 
     // Task: forma rombo

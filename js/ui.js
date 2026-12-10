@@ -21,6 +21,7 @@ import { initDashboard, renderDashboard } from './dashboard.js';
 import { initRaccolte, renderRaccolte, apriTicket } from './raccolte.js';
 import { spazioAttivo, isAdmin, puoEliminare } from './sync.js';
 import { impostaSpazio } from './db.js';
+import { apritori, montaCollegamenti, iconaDi } from './collegamenti.js';
 import { comprimiImmagine, risparmio } from './immagini.js';
 import { htmlAssistente, collegaAssistente, contestoElemento } from './assistente.js';
 import { apriImportAnytype } from './anytype.js';
@@ -140,6 +141,7 @@ export async function navigaA(vista) {
   const titles = {
     dashboard:    'Dashboard scadenze',
     calendario:   'Calendario',
+    task:         'Task',
     registro:     'Registro e diagnostica',
     raccolte:     'Raccolte ticket',
     statistiche:  'Statistiche ticket',
@@ -163,6 +165,7 @@ export async function navigaA(vista) {
     case 'dashboard':    await renderDashboard(); break;
     case 'registro':     await (await import('./registro.js')).renderRegistro(); break;
     case 'calendario':   await (await import('./calendario.js')).renderCalendario(); break;
+    case 'task':         await (await import('./task.js')).renderTask(); break;
     case 'raccolte':     await renderRaccolte(); break;
     case 'statistiche':  await (await import('./statistiche.js')).renderStatistiche(); break;
     case 'elenco':       await renderElenco(); break;
@@ -419,8 +422,17 @@ export function setupFiltri() {
 ═══════════════════════════════════════════════════════════ */
 async function renderGrafo() {
   stato.elementi = await getElementi();
-  initGrafo(stato.elementi, apriDettaglio);
+  initGrafo(await elementiPerMappa(), apriQualsiasiElemento);
 }
+/* Nella mappa i ticket compaiono solo se sono collegati a qualcosa (altrimenti sarebbero centinaia di puntini isolati) */
+async function elementiPerMappa() {
+  const tutti = (await getElementiTutti()).filter(e => e.tipo !== 'evento');
+  const collegati = new Set();
+  for (const e of tutti) for (const c of (e.collegamenti || [])) { collegati.add(e.id); collegati.add(c); }
+  return tutti.filter(e => !e.raccoltaId || collegati.has(e.id)).map(e => e.raccoltaId ? { ...e, tipo: 'ticket', parentId: null } : e);
+}
+const apriQualsiasiElemento = id => { const e = stato.elementi.find(x => x.id === id); if (e) apriDettaglio(id); else apritori.ticket?.(id); };
+apritori.elemento = id => apriDettaglio(id);
 
 /* ═══════════════════════════════════════════════════════════
    VISTA CHAT
@@ -484,7 +496,7 @@ export async function apriDettaglio(id) {
       stato.elementi = stato.elementi.filter(e => e.id !== el.id);
       overlay.classList.remove('open');
       await aggiornaBadgeSidebar();
-      if (stato.vistaAttiva === 'grafo') aggiornaGrafo(stato.elementi);
+      if (stato.vistaAttiva === 'grafo') aggiornaGrafo(await elementiPerMappa());
       else renderElenco();
       mostraToast(`🗑️ "${el.titolo}" eliminato`, 'info');
     }
@@ -497,6 +509,8 @@ export async function apriDettaglio(id) {
       if (src) apriLightbox(src);
     });
   });
+
+  montaCollegamenti(body.querySelector('#det-col'), el.id);   // collegamenti con ticket, task, appunti…
 
   // Nodi collegati → apri
   body.querySelectorAll('.connected-node-chip').forEach(chip => {
@@ -581,7 +595,7 @@ function renderDettaglio(el) {
         <div class="detail-content">${mdContent}</div>` : ''}
 
       ${immaginiHTML}
-      ${collegamentiHTML}
+      <div class="tk-sez" id="det-col"></div>
     </div>`;
 }
 
@@ -1374,11 +1388,11 @@ function setupFormListeners(elOrigine, isModifica) {
   const linkSearch = document.getElementById('f-link-search');
   const linkSugg   = document.getElementById('link-suggestions');
   if (linkSearch && linkSugg) {
-    linkSearch.addEventListener('input', (e) => {
+    linkSearch.addEventListener('input', async (e) => {
       const q = e.target.value.toLowerCase().trim();
       if (!q) { linkSugg.style.display = 'none'; return; }
-
-      const risultati = stato.elementi.filter(el =>
+      const cercabili = (await getElementiTutti()).filter(x => x.tipo !== 'evento');   // anche i ticket
+      const risultati = cercabili.filter(el =>
         el.id !== elOrigine.id &&
         !formState.collegamenti.includes(el.id) &&
         (el.titolo.toLowerCase().includes(q) || el.tipo.toLowerCase().includes(q))
@@ -1389,13 +1403,13 @@ function setupFormListeners(elOrigine, isModifica) {
       linkSugg.style.display = '';
       linkSugg.innerHTML = risultati.map(el => `
         <div class="link-item" data-id="${el.id}" style="cursor:pointer">
-          ${tipoIcon(el.tipo)} <span>${escapeHTML(el.titolo)}</span>
+          ${iconaDi(el)} <span>${escapeHTML(el.titolo)}</span>
         </div>`).join('');
 
       linkSugg.querySelectorAll('.link-item').forEach(item => {
         item.addEventListener('click', () => {
           const id = item.dataset.id;
-          const el = stato.elementi.find(e => e.id === id);
+          const el = cercabili.find(e => e.id === id);
           if (!el || formState.collegamenti.includes(id)) return;
 
           formState.collegamenti.push(id);
@@ -1403,7 +1417,7 @@ function setupFormListeners(elOrigine, isModifica) {
           const row  = document.createElement('div');
           row.className = 'link-item';
           row.dataset.id = id;
-          row.innerHTML = `${tipoIcon(el.tipo)} <span>${escapeHTML(el.titolo)}</span>
+          row.innerHTML = `${iconaDi(el)} <span>${escapeHTML(el.titolo)}</span>
             <button class="link-item-remove" data-id="${id}">✕</button>`;
           row.querySelector('.link-item-remove').addEventListener('click', () => {
             formState.collegamenti = formState.collegamenti.filter(c => c !== id);
@@ -1475,7 +1489,7 @@ function setupFormListeners(elOrigine, isModifica) {
       await aggiornaBadgeSidebar();
       document.getElementById('modal-form')?.classList.remove('open');
 
-      if (stato.vistaAttiva === 'grafo') aggiornaGrafo(stato.elementi);
+      if (stato.vistaAttiva === 'grafo') elementiPerMappa().then(aggiornaGrafo);
       else renderElenco();
     } catch (err) {
       mostraToast('❌ Errore salvataggio: ' + err.message, 'error');
@@ -2431,7 +2445,7 @@ function setupSidebar() {
   // Modal "Cosa vuoi creare?": i pulsanti sono generati in apriBottomSheetCrea()
 }
 
-document.addEventListener('storico-cambiato', async () => { try { stato.elementi = await getElementi(); await aggiornaBadgeSidebar(); if (stato.vistaAttiva === 'dashboard') renderDashboard(); else if (stato.vistaAttiva === 'raccolte') renderRaccolte(); } catch {} });
+document.addEventListener('storico-cambiato', async () => { try { stato.elementi = await getElementi(); await aggiornaBadgeSidebar(); if (stato.vistaAttiva === 'dashboard') renderDashboard(); else if (stato.vistaAttiva === 'raccolte') renderRaccolte(); else if (stato.vistaAttiva === 'grafo') aggiornaGrafo(await elementiPerMappa()); } catch {} });
 
 function chiudiSidebarMobile() {
   document.getElementById('sidebar')?.classList.remove('mobile-open');

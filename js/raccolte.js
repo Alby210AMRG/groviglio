@@ -11,6 +11,7 @@ import {
   getImpostazione, setImpostazione, impostaSpazio, segnalaEliminati,
 } from './db.js';
 import { spazioAttivo, isAdmin, puoEliminare } from './sync.js';
+import { apritori, montaCollegamenti } from './collegamenti.js';
 import { log } from './logger.js';
 import { apriImportAnytype, unificaPriorita, campoTecnico } from './anytype.js';
 import { chiediAssistente } from './ai.js';
@@ -721,6 +722,7 @@ function chiudiOverlay() {
   else _callbacks.onChiudi?.();
 }
 
+apritori.ticket = (id) => apriTicket(id);
 export async function apriTicket(id, nuovo = false) {
   await caricaDefs();
   const el = await getElemento(id);
@@ -755,6 +757,8 @@ export async function apriTicket(id, nuovo = false) {
     </div>
     <div class="rac-m-corpo">
       <div class="rac-campi">${r.campi.filter(c => !c.nascosto).map(disegnaCampo).join('')}</div>
+
+      <div class="tk-sez" id="rac-col"></div>
 
       <div class="rac-diario">
         <div class="rac-diario-testa">
@@ -795,6 +799,8 @@ export async function apriTicket(id, nuovo = false) {
       ${spazioAttivo() ? `<button type="button" class="btn btn-ghost" data-azione="visibilita" title="Visibilità del ticket">${el.spazio ? '🤝 Condiviso' : '🔒 Privato'}</button>` : ''}
       <span class="rac-m-info">Creato il ${dataIt(el.createdAt)} · si salva da solo</span>
     </div>`;
+
+  montaCollegamenti(m.querySelector('#rac-col'), id);   // collegamenti con task, appunti, altri ticket
 
   /* Diario: più recente in alto */
   const disegnaDiario = () => {
