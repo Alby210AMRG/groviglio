@@ -7,6 +7,7 @@ Formato: `[versione] – data – descrizione`
 
 ## 0.039
 - **AI e ticket**: nella chat l'AI vede tutti i ticket aperti più i completati negli ultimi N giorni, con N scelto in Impostazioni › Intelligenza Artificiale › "Ticket visibili all'AI" (nessuno, solo aperti, 7/30/90/180 giorni, 1 anno; predefinito 30). Una riga per ticket, al massimo i 200 più recenti
+- **Diario del ticket**: data, ora e autore stanno sopra la casella di testo (prima l'autore, soprattutto se è un'email lunga, finiva sopra il testo)
 
 ---
 

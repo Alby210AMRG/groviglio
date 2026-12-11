@@ -3235,7 +3235,11 @@ body {
 .rac-f-scelta { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; min-height: 36px; text-align: left; padding: 4px 8px; cursor: pointer; font: inherit; color: var(--text-primary); }
 .rac-f-check { display: flex; gap: 8px; align-items: center; min-height: 36px; }
 .rac-diario-testa { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.rac-d-voce { display: grid; grid-template-columns: 140px 1fr 32px; gap: 8px; margin-bottom: 8px; align-items: start; }
+/* Voce del diario (0.040): prima riga = data + ora e autore, seconda riga = testo + ✕. Prima l'autore (nome lungo o email) usciva
+   dalla colonna di 140px e finiva sopra la casella di testo. */
+.rac-d-voce { display: grid; grid-template-columns: 1fr 32px; gap: 6px 8px; margin-bottom: 12px; align-items: start; }
+.rac-d-voce .rac-d-meta { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+.rac-d-voce .rac-d-data { width: 150px; flex: 0 0 auto; }
 .rac-d-testo { resize: vertical; min-height: 54px; }
 .rac-campo-riga { border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
 .rac-campo-testa { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -3488,7 +3492,7 @@ body {
 .rac-chiuso-badge{font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:999px;background:rgba(80,200,120,.2);color:#59d98b;white-space:nowrap}
 .rac-m-piede{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .rac-d-meta{display:flex;flex-direction:column;gap:4px;flex-shrink:0}
-.rac-d-chi{font-size:.72rem;color:var(--text-secondary);padding-left:2px;white-space:nowrap}
+.rac-d-chi{font-size:.72rem;color:var(--text-secondary);padding-left:2px;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rac-campo-vis{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:var(--text-secondary);white-space:nowrap}
 
 /* ── 0.032: spazio condiviso ── */

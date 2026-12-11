@@ -1,5 +1,5 @@
 {
   "version": "0.039",
   "date": "2026-12-10",
-  "changelog": "L'AI vede i ticket aperti e i completati negli ultimi N giorni (impostabile)"
+  "changelog": "L'AI vede i ticket aperti e i completati negli ultimi N giorni (impostabile); diario del ticket sistemato (autore non copre più il testo)"
 }
