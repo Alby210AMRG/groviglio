@@ -5,6 +5,12 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.040
+- **Sincronizzazione**: corretto il "N modifiche in attesa di invio" che restava anche a sincronizzazione riuscita. Erano impostazioni mai salvate su questo dispositivo (link tracking, campi dei task): non c'era nulla da inviare, ma restavano in coda per sempre
+- La Dashboard (passando il mouse sulla riga) e Registro › Diagnostica elencano ora **che cosa** è in attesa di invio, con i titoli
+
+---
+
 ## 0.039
 - **AI e ticket**: nella chat l'AI vede tutti i ticket aperti più i completati negli ultimi N giorni, con N scelto in Impostazioni › Intelligenza Artificiale › "Ticket visibili all'AI" (nessuno, solo aperti, 7/30/90/180 giorni, 1 anno; predefinito 30). Una riga per ticket, al massimo i 200 più recenti
 - **Diario del ticket**: data, ora e autore stanno sopra la casella di testo (prima l'autore, soprattutto se è un'email lunga, finiva sopra il testo)

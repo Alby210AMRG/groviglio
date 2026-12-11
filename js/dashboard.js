@@ -193,6 +193,8 @@ export async function aggiornaStatoSync() {
     else testo = `✅ Sincronizzazione ok · ultima ${fa(s.ultimaSync)}`;
     box.className = `dash-sync ${cls}`;
     box.innerHTML = `<span>☁️ ${s.collegato ? esc(s.email || '') : ''}</span><span class="dash-sync-testo">${testo}</span>`;
+    box.title = '';
+    if (s.inAttesa > 0) (await import('./sync.js')).elencoInAttesa().then(l => { box.title = 'In attesa di invio:\n' + l.slice(0, 10).join('\n'); }).catch(() => {});
   } catch (_) { box.hidden = true; }
 }
 document.addEventListener('sync-stato', () => { if (document.getElementById('dash-sync')) aggiornaStatoSync(); });

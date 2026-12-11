@@ -56,6 +56,16 @@ export function leggiConfig(testo) {
 }
 export async function salvaConfig(testo) { FB = leggiConfig(testo); await setImpostazione('syncConfig', FB); annuncia(); }
 export const configurato = () => !!FB;
+/** Che cosa è in coda per l'invio (titoli, non solo il numero): serve a capire cosa resta “in attesa” */
+export async function elencoInAttesa() {
+  const NOMI = { raccolte: 'impostazioni: raccolte ticket', trackingLink: 'impostazioni: link tracking', taskCampi: 'impostazioni: campi dei task' };
+  const righe = [];
+  for (const id of stato.sporchi) { const el = await getElemento(id); righe.push(el ? `${el.raccoltaId ? 'ticket' : el.tipo}: “${el.titolo}”` : `elemento non più presente (${id.slice(0, 8)})`); }
+  for (const k of stato.impSporche) righe.push(NOMI[k] || `impostazione ${k}`);
+  const nl = Object.keys(stato.lapidi).length; if (nl) righe.push(`${nl} eliminazion${nl === 1 ? 'e' : 'i'} da propagare`);
+  const nc = stato.cestinoSporchi.length + Object.keys(stato.cestinoLapidi).length; if (nc) righe.push(`${nc} voci del cestino`);
+  return righe;
+}
 export const statoSync = () => ({
   configurato: !!FB, collegato: !!stato.uid, email: stato.email, ultimaSync: stato.ultimaSync, errore: stato.errore,
   inAttesa: stato.sporchi.length + stato.impSporche.length + Object.keys(stato.lapidi).length,
@@ -376,7 +386,10 @@ export async function sincronizza() {
     const nCoda = stato.attivitaCoda.length;
     for (const [id, v] of Object.entries(stato.lapidi)) { const L = typeof v === 'number' ? { t: v, s: 'p' } : v; if (L.s === 's' && !sid) continue; scritture.push(scritturaDoc(L.s, 'elementi', id, '', L.t, true)); }
     for (const k of [...stato.impSporche]) {
-      const v = await getImpostazione(k, null); if (v == null) continue;
+      const v = await getImpostazione(k, null);
+      // impostazione mai salvata su questo dispositivo (es. link tracking o campi task mai modificati): non c'è nulla da inviare.
+      // Prima restava “in attesa” per sempre e la Dashboard mostrava “2 modifiche in attesa di invio” anche a sincronizzazione riuscita.
+      if (v == null) { stato.impSporche = stato.impSporche.filter(x => x !== k); continue; }
       const t = Date.now();
       if (k === 'raccolte') {
         scritture.push(scritturaDoc('p', 'impostazioni', k, JSON.stringify(v.filter(r => !r.spazio)), t, false)); inviatiImp.push([k, t]);

@@ -42,7 +42,7 @@ async function raccogliDiagnostica() {
       ['Spazio del browser', spazio], ['Archiviazione protetta', persistente]]],
     ['Sincronizzazione Firebase', [
       ['Configurata', sy.configurato ? 'sì' : 'no'], ['Collegato', sy.collegato ? 'sì (' + sy.email + ')' : 'no'],
-      ['Ultima sincronizzazione', sy.ultimaSync ? dataOra(sy.ultimaSync) : 'mai'], ['Modifiche in attesa di invio', sy.inAttesa], ['Voci troppo grandi (solo locali)', sy.grandi], ['Ultimo errore di sync', sy.errore || 'nessuno']]],
+      ['Ultima sincronizzazione', sy.ultimaSync ? dataOra(sy.ultimaSync) : 'mai'], ['Modifiche in attesa di invio', sy.inAttesa ? `${sy.inAttesa}: ${(await (await import('./sync.js')).elencoInAttesa()).slice(0, 8).join('; ')}` : 0], ['Voci troppo grandi (solo locali)', sy.grandi], ['Ultimo errore di sync', sy.errore || 'nessuno']]],
     ['Altro', [['Provider AI scelto', provider], ['Ultimo errore nel registro', ultimoErrore ? `${dataOra(ultimoErrore.ts)} — ${ultimoErrore.msg}` : 'nessuno'],
       ['Browser', navigator.userAgent], ['Schermo', `${innerWidth}×${innerHeight} (pixel ratio ${devicePixelRatio})`], ['Lingua', navigator.language]]],
   ];

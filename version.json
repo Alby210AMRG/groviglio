@@ -1,5 +1,5 @@
 {
-  "version": "0.039",
-  "date": "2026-12-10",
-  "changelog": "L'AI vede i ticket aperti e i completati negli ultimi N giorni (impostabile); diario del ticket sistemato (autore non copre più il testo)"
+  "version": "0.040",
+  "date": "2026-12-11",
+  "changelog": "Sincronizzazione: corretto il conteggio \"modifiche in attesa\" che restava bloccato; elenco di cosa è in attesa"
 }
