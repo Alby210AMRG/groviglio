@@ -3,7 +3,7 @@
    Fix: aggiornamento solo su consenso utente (no auto-reload)
    ============================================================ */
 
-const CACHE_NAME = 'groviglio-v0.040';
+const CACHE_NAME = 'groviglio-v0.041';
 const STATIC_ASSETS = [
   '/groviglio/',
   '/groviglio/index.html',
@@ -40,10 +40,14 @@ const STATIC_ASSETS = [
   '/groviglio/js/tableview.js',
   '/groviglio/js/icons.js',
   '/groviglio/js/logger.js',
+  '/groviglio/js/logo.js',
   '/groviglio/manifest.json',
   '/groviglio/icons/icon-192.png',
   '/groviglio/icons/favicon.ico',
   '/groviglio/icons/icon-512.png',
+  '/groviglio/icons/stagioni/natale-96.png',
+  '/groviglio/icons/stagioni/natale-192.png',
+  '/groviglio/icons/stagioni/natale-512.png',
   'https://unpkg.com/cytoscape@3.28.1/dist/cytoscape.min.js',
   'https://cdn.jsdelivr.net/npm/marked/marked.min.js',
 ];

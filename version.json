@@ -1,5 +1,5 @@
 {
-  "version": "0.040",
+  "version": "0.041",
   "date": "2026-12-11",
-  "changelog": "Sincronizzazione: corretto il conteggio \"modifiche in attesa\" che restava bloccato; elenco di cosa è in attesa"
+  "changelog": "Logo stagionale (Natale dall'1 dicembre al 6 gennaio) con scelta manuale nelle Impostazioni"
 }

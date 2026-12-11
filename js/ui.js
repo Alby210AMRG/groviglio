@@ -43,6 +43,7 @@ const stato = {
 ═══════════════════════════════════════════════════════════ */
 export async function initUI() {
   await applicaTema();
+  (await import('./logo.js')).applicaLogo();
   await applicaFontSize();
   const badgeVersione = document.getElementById('header-version');
   if (badgeVersione) badgeVersione.textContent = `v${VERSIONE_LOCALE}`;
@@ -1747,6 +1748,8 @@ async function renderImpostazioni() {
   const cestinoGiorni = await getImpostazione('cestinoGiorni', 30);
   const registroGiorni = await getImpostazione('registroGiorni', 90);
   const aiTicketGiorni = await getImpostazione('aiTicketGiorni', 30);
+  const logoModo = await getImpostazione('logoModo', 'auto');
+  const { STAGIONI: stagioniLogo } = await import('./logo.js');
   const temaSalvato   = await getImpostazione('tema', 'dark');
   const tema          = temaSalvato === 'light' ? 'light' : 'dark';   // dracula e altri vecchi temi -> scuro
   const fontSize      = await getImpostazione('fontSize', '1x');
@@ -1763,6 +1766,21 @@ async function renderImpostazioni() {
       <!-- Aspetto -->
       <div class="settings-section">
         <div class="settings-section-title" data-accordion="aspetto">🎨 Aspetto</div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">🦊</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Logo</div>
+            <div class="settings-item-desc">Automatico: il logo in alto a sinistra cambia da solo nei periodi dell'anno (ora c'è quello di Natale, dall'1 dicembre al 6 gennaio). Gli altri file sono dentro l'app: funziona anche offline.</div>
+          </div>
+          <div class="settings-item-ctrl">
+            <select class="toolbar-select" id="sel-logo" style="padding:6px 12px">
+              <option value="auto" ${logoModo === 'auto' ? 'selected' : ''}>Automatico (per stagione)</option>
+              <option value="standard" ${logoModo === 'standard' ? 'selected' : ''}>Sempre quello normale</option>
+              ${stagioniLogo.map(s => `<option value="${s.id}" ${logoModo === s.id ? 'selected' : ''}>Sempre ${s.nome} ${s.icona}</option>`).join('')}
+            </select>
+          </div>
+        </div>
 
         <div class="settings-item">
           <div class="settings-item-icon">👤</div>
@@ -2312,6 +2330,12 @@ function setupImpostazioniListeners() {
     getImpostazione('nomeUtente', '').then(v => { inNome.value = v || ''; });
     inNome.addEventListener('change', async () => { await setImpostazione('nomeUtente', inNome.value.trim()); (await import('./raccolte.js')).reimpostaNomeUtente(); mostraToast('👤 Nome salvato', 'success'); });
   }
+
+  // Logo stagionale
+  document.getElementById('sel-logo')?.addEventListener('change', async e => {
+    await (await import('./logo.js')).setLogoModo(e.target.value);
+    mostraToast('Logo aggiornato', 'info');
+  });
 
   // Tema
   document.querySelectorAll('.theme-opt').forEach(opt => {

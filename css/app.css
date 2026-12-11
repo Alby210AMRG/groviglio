@@ -3291,6 +3291,8 @@ body {
   #app.menu-chiuso #sidebar:not(.aperto) .nav-section-label{padding:0;margin-top:10px;height:1px}
   #app.menu-chiuso #sidebar:not(.aperto) .sidebar-logo{padding:14px 6px;justify-content:center}
   #app.menu-chiuso #sidebar:not(.aperto) .sidebar-logo img{width:52px;height:52px;border-radius:14px}
+/* loghi stagionali: sagoma libera su sfondo trasparente (niente angoli arrotondati né ritaglio) */
+.sidebar-logo img.logo-stagione, .splash-logo.logo-stagione{border-radius:0 !important;object-fit:contain !important;background:none !important;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
   #app.menu-chiuso #sidebar:not(.aperto) .sidebar-search{padding:10px 8px}
   #app.menu-chiuso #sidebar:not(.aperto) .search-box{justify-content:center;padding:9px 0}
   #app.menu-chiuso #sidebar:not(.aperto) .sidebar-crea{padding:8px}

@@ -5,6 +5,11 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.041
+- **Logo stagionale**: in alto a sinistra (e nella scheda del browser) compare il logo di Natale dall'1 dicembre al 6 gennaio, poi torna quello normale. In Impostazioni › Aspetto › Logo si può scegliere: Automatico, sempre quello normale, sempre Natale. I loghi sono dentro l'app e funzionano offline. Per aggiungerne altri basta il file e una riga nell'elenco delle stagioni
+
+---
+
 ## 0.040
 - **Sincronizzazione**: corretto il "N modifiche in attesa di invio" che restava anche a sincronizzazione riuscita. Erano impostazioni mai salvate su questo dispositivo (link tracking, campi dei task): non c'era nulla da inviare, ma restavano in coda per sempre
 - La Dashboard (passando il mouse sulla riga) e Registro › Diagnostica elencano ora **che cosa** è in attesa di invio, con i titoli
