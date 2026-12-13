@@ -7,6 +7,8 @@ Formato: `[versione] – data – descrizione`
 
 ## 0.044
 - **Condivisione di progetti e macroprogetti**: il pulsante 🤝 condivide anche tutti i sottoelementi (task, note, sottoprogetti, a ogni livello); la conferma dice quanti sono. Rendendo privato il progetto tornano privati i sottoelementi che erano nello stesso spazio.
+- **Calendario animato (mobile)**: se per oggi c'è qualcosa (eventi, compleanni, scadenze), l'icona Calendario nella barra pulsa piano e mostra il totale del giorno.
+- Nuova voce di menu **Novità**, prima di Impostazioni: elenca cosa è cambiato versione per versione, anche offline. Le versioni non ancora viste sono evidenziate e il menu mostra un pallino.
 - **Barra mobile**: Dashboard · Calendario · ＋ · AI · Impostazioni, con il ＋ esattamente al centro (5 colonne uguali). Elenco e Mappa restano nel menu laterale.
 
 ---

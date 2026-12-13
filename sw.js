@@ -43,6 +43,8 @@ const STATIC_ASSETS = [
   '/groviglio/js/logo.js',
   '/groviglio/js/preferiti.js',
   '/groviglio/js/backupcompleto.js',
+  '/groviglio/js/novita.js',
+  '/groviglio/CHANGELOG.md',
   '/groviglio/manifest.json',
   '/groviglio/icons/icon-192.png',
   '/groviglio/icons/favicon.ico',

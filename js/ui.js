@@ -44,6 +44,8 @@ const stato = {
 export async function initUI() {
   await applicaTema();
   import('./preferiti.js').then(p => p.initPreferiti());
+  import('./novita.js').then(n => n.aggiornaPallino());
+  import('./calendario.js').then(c => c.avviaBadgeOggi());
   import('./db.js').then(m => m.pulisciBozze());       // bozze di ticket rimaste da una chiusura improvvisa
   (await import('./logo.js')).applicaLogo();
   await applicaFontSize();
@@ -154,6 +156,7 @@ export async function navigaA(vista) {
     recenti:      'Recenti',
     task:         'Task',
     cestino:      'Cestino',
+    novita:       'Novità',
     registro:     'Registro e diagnostica',
     raccolte:     'Raccolte ticket',
     statistiche:  'Statistiche ticket',
@@ -176,6 +179,7 @@ export async function navigaA(vista) {
   switch (vista) {
     case 'dashboard':    await renderDashboard(); break;
     case 'cestino':      await (await import('./cestino.js')).renderCestino(); break;
+    case 'novita':       await (await import('./novita.js')).renderNovita(); break;
     case 'registro':     await (await import('./registro.js')).renderRegistro(); break;
     case 'calendario':   await (await import('./calendario.js')).renderCalendario(); break;
     case 'task':         await (await import('./task.js')).renderTask(); break;

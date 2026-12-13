@@ -54,10 +54,34 @@ export function voci(da, a, elementi = _elementi) {
   return out.sort((x, y) => x.data.localeCompare(y.data) || x.titolo.localeCompare(y.titolo));
 }
 
+/* ─── Badge "oggi" sulla barra mobile (0.044) ─────────────────
+   Se per oggi c'è qualcosa (eventi, compleanni, scadenze di ticket/task/note, comprese quelle non ancora chiuse del giorno)
+   l'icona Calendario pulsa piano e mostra il totale del giorno. Si aggiorna ogni minuto, quando l'app torna visibile
+   e dopo ogni salvataggio/sincronizzazione. Sul PC la barra non c'è, quindi non si vede. */
+export async function aggiornaBadgeOggi() {
+  const badge = document.getElementById('bnav-cal-badge'); if (!badge) return;
+  const btn = badge.closest('.bnav-item');
+  try {
+    const oggi = iso(new Date());
+    const n = voci(oggi, oggi, await getElementiTutti()).length;
+    badge.textContent = n > 99 ? '99+' : String(n); badge.hidden = n === 0;
+    btn?.classList.toggle('bnav-oggi', n > 0);
+    btn?.setAttribute('aria-label', n ? `Calendario: ${n} ${n === 1 ? 'cosa' : 'cose'} oggi` : 'Calendario');
+  } catch (_) { /* il badge non deve mai disturbare l'app */ }
+}
+let _badgeAvviato = false;
+export function avviaBadgeOggi() {
+  if (_badgeAvviato) return; _badgeAvviato = true;
+  aggiornaBadgeOggi();
+  setInterval(aggiornaBadgeOggi, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) aggiornaBadgeOggi(); });
+  for (const ev of ['sync-stato', 'attivita-cambiata', 'storico-cambiato']) document.addEventListener(ev, () => aggiornaBadgeOggi());
+}
+
 /* ─── Disegno ─────────────────────────────────────────────── */
 export async function renderCalendario() {
   const box = document.getElementById('calendario-container'); if (!box) return;
-  _elementi = await getElementiTutti();
+  _elementi = await getElementiTutti(); aggiornaBadgeOggi();
   const oggi = iso(new Date());
   const primo = new Date(_mese.getFullYear(), _mese.getMonth(), 1);
   const inizio = piu(primo, -((primo.getDay() + 6) % 7));            // lunedì della prima settimana
