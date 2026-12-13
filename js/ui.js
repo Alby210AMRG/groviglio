@@ -507,12 +507,16 @@ export async function apriDettaglio(id) {
   document.getElementById('btn-condividi-el')?.addEventListener('click', async ev => {
     const sp = spazioAttivo(); if (!sp) return;
     if (!el.spazio) {
-      if (!confirm(`Condividere "${el.titolo}" con lo spazio “${sp.nome}”? Tutti i membri potranno vederlo e modificarlo.`)) return;
-      await impostaSpazio(el.id, sp.id); el.spazio = sp.id;
+      const { getDiscendenti, impostaSpazioAlbero } = await import('./db.js');
+      const sotto = (await getDiscendenti(el.id)).filter(f => f.spazio !== sp.id).length;
+      if (!confirm(`Condividere "${el.titolo}" con lo spazio “${sp.nome}”?` + (sotto ? `\n\nInsieme a ${sotto} sottoelement${sotto === 1 ? 'o' : 'i'} (progetti, task, note collegati sotto di lui).` : '') + '\nTutti i membri potranno vederli e modificarli.')) return;
+      await impostaSpazioAlbero(el.id, sp.id); el.spazio = sp.id;
     } else {
       if (!isAdmin()) { alert('Solo l\'amministratore può rendere privato un elemento condiviso.'); return; }
-      if (!confirm('Rendere di nuovo privato questo elemento?')) return;
-      await impostaSpazio(el.id, null); delete el.spazio;
+      const { getDiscendenti, impostaSpazioAlbero } = await import('./db.js');
+      const sotto = (await getDiscendenti(el.id)).filter(f => f.spazio && f.spazio === el.spazio).length;
+      if (!confirm('Rendere di nuovo privato questo elemento' + (sotto ? ` e i suoi ${sotto} sottoelement${sotto === 1 ? 'o' : 'i'} condivisi` : '') + '?')) return;
+      await impostaSpazioAlbero(el.id, null); delete el.spazio;
     }
     ev.currentTarget.textContent = el.spazio ? '🤝 Condiviso' : '🔒 Privato';
   });

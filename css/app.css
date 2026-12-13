@@ -469,6 +469,9 @@ body {
   justify-content: space-around;
   height: 100%;
 }
+/* 0.044: 5 colonne uguali (Dashboard, Calendario, +, AI, Impostazioni) → il "+" è esattamente al centro */
+#bottom-nav .bottom-nav-inner { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; }
+#bottom-nav .bnav-item { width: 100%; min-width: 0; padding-left: 2px; padding-right: 2px; }
 
 .bnav-item {
   display: flex;
@@ -2177,6 +2180,7 @@ body {
     justify-content: space-around;
     width: 100%;
     padding: 0 4px;
+    display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center;
   }
 
   .bnav-item {
@@ -2435,7 +2439,7 @@ body {
 /* Fix per schermi molto piccoli (< 360px) */
 @media (max-width: 360px) {
   .chip { font-size: 0.75rem; padding: 4px 8px; }
-  .bnav-item { font-size: 0.62rem; }
+  .bnav-item { font-size: 0.62rem; letter-spacing: 0; }
   .card-title { font-size: .84rem; }
 }
 

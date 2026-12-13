@@ -5,6 +5,12 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.044
+- **Condivisione di progetti e macroprogetti**: il pulsante 🤝 condivide anche tutti i sottoelementi (task, note, sottoprogetti, a ogni livello); la conferma dice quanti sono. Rendendo privato il progetto tornano privati i sottoelementi che erano nello stesso spazio.
+- **Barra mobile**: Dashboard · Calendario · ＋ · AI · Impostazioni, con il ＋ esattamente al centro (5 colonne uguali). Elenco e Mappa restano nel menu laterale.
+
+---
+
 ## 0.043
 - **Backup completo**: l'export JSON, il backup automatico (le 5 copie interne e il file nella cartella) e l'import comprendono ora anche lo **Storico** (ticket archiviati) e il **Cestino**, oltre a elementi, impostazioni e chat. I vecchi file senza queste parti si importano ancora.
 - Fuori dal backup restano, di proposito: le chiavi API (hanno l'export cifrato) e i dati solo locali (Recenti, stato di sincronizzazione).

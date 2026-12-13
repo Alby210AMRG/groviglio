@@ -1,5 +1,5 @@
 {
-  "version": "0.043",
+  "version": "0.044",
   "date": "2026-12-13",
-  "changelog": "Il backup ora contiene davvero tutto: oltre a elementi, impostazioni e chat include lo Storico (ticket archiviati) e il Cestino. Vale per export JSON, backup automatico (copie interne e file nella cartella) e import; i vecchi file di backup si importano ancora."
+  "changelog": "Condividere un progetto o un macroprogetto condivide anche tutti i suoi sottoelementi (e rendendolo privato tornano privati); barra mobile con Dashboard, Calendario, + centrato, AI, Impostazioni."
 }

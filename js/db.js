@@ -252,6 +252,31 @@ export async function impostaSpazio(id, sid) {
   _hookAttivita?.({ tipo: sid ? 'condivide' : 'privato', id, titolo: e.titolo });
 }
 
+/** Tutti i discendenti (figli, nipoti…) di un elemento: progetto/macroprogetto → i suoi sottoelementi */
+export async function getDiscendenti(id) {
+  const tutti = await getElementiTutti(); const out = []; const visti = new Set([id]); let livello = [id];
+  while (livello.length) {
+    const prossimo = [];
+    for (const e of tutti) if (e.parentId && livello.includes(e.parentId) && !visti.has(e.id)) { visti.add(e.id); out.push(e); prossimo.push(e.id); }
+    livello = prossimo;
+  }
+  return out;
+}
+
+/** Condivide (sid) o rende privato (null) un elemento INSIEME ai suoi discendenti. Ritorna quanti elementi sono cambiati. */
+export async function impostaSpazioAlbero(id, sid) {
+  const radice = await promisify(tx(STORES.elementi).get(id)); if (!radice) return 0;
+  const spazioPrima = radice.spazio;
+  const disc = await getDiscendenti(id); let n = 0;
+  await impostaSpazio(id, sid); n++;
+  for (const f of disc) {
+    // condividendo: salto chi è già nello spazio; rendendo privato: tolgo solo quelli dello stesso spazio
+    if (sid ? f.spazio === sid : !(f.spazio && f.spazio === spazioPrima)) continue;
+    await impostaSpazio(f.id, sid); n++;
+  }
+  return n;
+}
+
 export async function eliminaElemento(id) {
   { const copia = await promisify(tx(STORES.elementi).get(id)); if (copia && _hookCestino) { try { await _hookCestino(copia); } catch (_) { /* il cestino non deve bloccare l'eliminazione */ } } }
   { const prima = await promisify(tx(STORES.elementi).get(id)); if (prima?.spazio) _hookAttivita?.({ tipo: 'elimina', id, titolo: prima.titolo }); }
