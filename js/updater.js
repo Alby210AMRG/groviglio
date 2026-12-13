@@ -5,7 +5,7 @@
 
 import { log } from './logger.js';
 
-export const VERSION_LOCALE = '0.041';
+export const VERSION_LOCALE = '0.042';
 const VERSION_URL = 'https://raw.githubusercontent.com/Alby210AMRG/groviglio/main/version.json';
 
 let _bannerEl = null;

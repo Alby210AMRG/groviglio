@@ -43,6 +43,8 @@ const stato = {
 ═══════════════════════════════════════════════════════════ */
 export async function initUI() {
   await applicaTema();
+  import('./preferiti.js').then(p => p.initPreferiti());
+  import('./db.js').then(m => m.pulisciBozze());       // bozze di ticket rimaste da una chiusura improvvisa
   (await import('./logo.js')).applicaLogo();
   await applicaFontSize();
   const badgeVersione = document.getElementById('header-version');
@@ -113,7 +115,11 @@ export async function initUI() {
 function setupNavigation() {
   // Sidebar nav items
   document.querySelectorAll('[data-view]').forEach(el => {
-    el.addEventListener('click', () => navigaA(el.dataset.view));
+    el.addEventListener('click', async () => {
+      // le voci del gruppo “Task” aprono la stessa vista con il filtro scelto (tutti / i miei / in scadenza)
+      if (el.dataset.taskFiltro) (await import('./task.js')).impostaFiltroTask(el.dataset.taskFiltro);
+      navigaA(el.dataset.view);
+    });
   });
 
   // Bottom nav
@@ -144,6 +150,8 @@ export async function navigaA(vista) {
   const titles = {
     dashboard:    'Dashboard scadenze',
     calendario:   'Calendario',
+    preferiti:    'Preferiti',
+    recenti:      'Recenti',
     task:         'Task',
     cestino:      'Cestino',
     registro:     'Registro e diagnostica',
@@ -171,6 +179,8 @@ export async function navigaA(vista) {
     case 'registro':     await (await import('./registro.js')).renderRegistro(); break;
     case 'calendario':   await (await import('./calendario.js')).renderCalendario(); break;
     case 'task':         await (await import('./task.js')).renderTask(); break;
+    case 'preferiti':    await (await import('./preferiti.js')).renderPreferiti(); break;
+    case 'recenti':      await (await import('./preferiti.js')).renderRecenti(); break;
     case 'raccolte':     await renderRaccolte(); break;
     case 'statistiche':  await (await import('./statistiche.js')).renderStatistiche(); break;
     case 'elenco':       await renderElenco(); break;
@@ -530,6 +540,7 @@ export async function apriDettaglio(id) {
   montaCollegamenti(body.querySelector('#det-col'), el.id);
   montaCronologia(body.querySelector('#det-cron'), el.id);
   registraApertura(el);   // collegamenti con ticket, task, appunti…
+  import('./preferiti.js').then(p => p.registraRecente(el));
 
   // Nodi collegati → apri
   body.querySelectorAll('.connected-node-chip').forEach(chip => {
@@ -588,6 +599,7 @@ function renderDettaglio(el) {
           <h1 class="detail-title">${escapeHTML(el.titolo)}</h1>
         </div>
         <div style="margin-left:auto;display:flex;gap:8px;flex-shrink:0">
+          <button type="button" class="btn btn-ghost pref-stella" data-pref-id="${el.id}" aria-label="Preferito">☆</button>
           <button id="btn-modifica-el" class="btn btn-secondary">✏️ Modifica</button>
           ${spazioAttivo() ? `<button id="btn-condividi-el" class="btn btn-secondary" title="Visibilità">${el.spazio ? '🤝 Condiviso' : '🔒 Privato'}</button>` : ''}
           ${puoEliminare(el) ? '<button id="btn-elimina-el" class="btn btn-danger">🗑️</button>' : ''}

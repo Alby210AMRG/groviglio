@@ -5,6 +5,15 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.042
+- **Nuovo ticket**: si apre una maschera vuota con il cursore sul titolo e i dettagli già aperti; il ticket esiste solo quando premi **Crea ticket** (Invio nel titolo fa lo stesso). **Annulla**, ✕ o un clic fuori lo scartano (con conferma se hai già scritto qualcosa), senza passare dal Cestino e senza sincronizzazione
+- Il campo **"Creazione"** (data di creazione di Anytype, sempre vuota) viene nascosto anche dove era stato mostrato; la data vera è "Creato", che parte da oggi e si compila da sola
+- **Preferiti** ☆: stella nel dettaglio di ticket, task, progetti, note e idee; voce di menu "Preferiti" sotto il Calendario. Si sincronizza con Firebase sui tuoi dispositivi
+- **Recenti**: voce di menu con gli ultimi 60 elementi aperti (filtrabile per tipo), solo su questo dispositivo. Il nome "Storico" resta all'archivio dei ticket vecchi
+- Menu: i task hanno un gruppo tutto loro con **Tutti i task**, **I miei task** e **In scadenza** (entro 7 giorni)
+
+---
+
 ## 0.041
 - **Logo stagionale**: in alto a sinistra (e nella scheda del browser) compare il logo di Natale dall'1 dicembre al 6 gennaio, poi torna quello normale. In Impostazioni › Aspetto › Logo si può scegliere: Automatico, sempre quello normale, sempre Natale. I loghi sono dentro l'app e funzionano offline. Per aggiungerne altri basta il file e una riga nell'elenco delle stagioni
 

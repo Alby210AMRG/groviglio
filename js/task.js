@@ -45,11 +45,12 @@ export async function renderTask() {
   const conta = tutti.filter(t => statoTask(t) !== 'fatto').length;
   const visibili = tutti.filter(t => {
     if (_filtro === 'miei' && !mio(t)) return false;
+    if (_filtro === 'scadenza' && !traSette(t)) return false;
     if (_filtro === 'condivisi' && !t.spazio) return false;
     if (_filtro === 'privati' && t.spazio) return false;
     return !_cerca || (t.titolo + ' ' + (t.descrizione || '')).toLowerCase().includes(_cerca);
   });
-  const chips = [['tutti', 'Tutti'], ['miei', 'I miei task'], ...(spazioAttivo() ? [['condivisi', '🤝 Condivisi'], ['privati', '🔒 Privati']] : [])];
+  const chips = [['tutti', 'Tutti'], ['miei', 'I miei task'], ['scadenza', '⏰ In scadenza (7 gg)'], ...(spazioAttivo() ? [['condivisi', '🤝 Condivisi'], ['privati', '🔒 Privati']] : [])];
   cont.innerHTML = `<div class="tk-wrap">
     <div class="tk-barra">
       <div class="tk-filtri">${chips.map(([k, l]) => `<button type="button" class="tk-chip${_filtro === k ? ' attivo' : ''}" data-f="${k}">${l}</button>`).join('')}</div>
@@ -60,6 +61,8 @@ export async function renderTask() {
     </div>
     <div class="tk-colonne">${STATI.map(([k, l]) => colonna(k, l, visibili)).join('')}</div></div>`;
   cont.querySelectorAll('.tk-chip').forEach(b => b.onclick = () => { _filtro = b.dataset.f; renderTask(); });
+  // evidenzia nel menu la voce del gruppo “Task” che corrisponde al filtro
+  document.querySelectorAll('[data-task-filtro]').forEach(b => b.classList.toggle('active', b.dataset.taskFiltro === (['miei', 'scadenza'].includes(_filtro) ? _filtro : 'tutti')));
   cont.querySelector('#tk-cerca').addEventListener('input', e => { _cerca = e.target.value.trim().toLowerCase(); clearTimeout(renderTask._t); renderTask._t = setTimeout(async () => { await renderTask(); const i = document.getElementById('tk-cerca'); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }, 250); });
   cont.querySelector('#tk-nuovo').onclick = () => apriTask(null);
   cont.querySelector('#tk-campi')?.addEventListener('click', apriCampiTask);
@@ -137,11 +140,15 @@ const leggiCampi = root => {
   return out;
 };
 
+/** Filtro scelto dal menu (Tutti i task / I miei task / In scadenza) */
+export function impostaFiltroTask(f) { _filtro = f; _cerca = ''; }
+const traSette = t => { const s = t.scadenza ? String(t.scadenza).split('T')[0] : ''; return !!s && statoTask(t) !== 'fatto' && s <= new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10); };
+
 export async function apriTask(id) {
   await identita(); await caricaCampi();
   let nuovo = !id;
   const bozza = { tipo: 'task', titolo: '', stato: 'da_fare', priorita: 'media', campi: {}, checklist: [], collegamenti: [], descrizione: '' };
-  if (!nuovo) { const t0 = await getElemento(id); if (!t0) return; registraApertura(t0); }
+  if (!nuovo) { const t0 = await getElemento(id); if (!t0) return; registraApertura(t0); import('./preferiti.js').then(p => p.registraRecente(t0)); }
   document.getElementById('tk-overlay')?.remove();
   const ov = document.createElement('div'); ov.id = 'tk-overlay'; ov.className = 'rac-overlay';
   document.body.appendChild(ov);
@@ -164,7 +171,7 @@ export async function apriTask(id) {
     const cl = t.checklist || [], com = t.commenti || [];
     ov.innerHTML = `<div class="rac-modale tk-modale" role="dialog" aria-modal="true">
       <div class="rac-m-testa"><input class="rac-m-titolo" id="tk-t" value="${esc(t.titolo)}" placeholder="${nuovo ? 'Titolo del nuovo task' : 'Titolo'}" aria-label="Titolo">
-        ${t.spazio ? '<span class="rac-chiuso-badge">🤝 Condiviso</span>' : ''}<button type="button" class="btn btn-ghost" data-x aria-label="Chiudi">✕</button></div>
+        ${t.spazio ? '<span class="rac-chiuso-badge">🤝 Condiviso</span>' : ''}${nuovo ? '' : `<button type="button" class="btn btn-ghost pref-stella" data-pref-id="${esc(t.id)}" aria-label="Preferito">☆</button>`}<button type="button" class="btn btn-ghost" data-x aria-label="Chiudi">✕</button></div>
       <div class="rac-m-corpo">
         <div class="rac-campi">
           <div class="rac-f"><label class="rac-f-nome">Stato</label><select class="form-select" id="tk-stato">${STATI.map(([k, l]) => `<option value="${k}" ${statoTask(t) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>

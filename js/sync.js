@@ -24,7 +24,7 @@ import { setHookCestinoSync, voceCestino, idCestino, applicaVoceRemota, togliVoc
    Viene salvata solo su questo dispositivo (impostazione locale 'syncConfig'). */
 let FB = null;            // { apiKey, projectId }
 const dbUrl = () => `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents`;
-const CHIAVI_IMPOSTAZIONI = new Set(['raccolte', 'trackingLink', 'taskCampi']);
+const CHIAVI_IMPOSTAZIONI = new Set(['raccolte', 'trackingLink', 'taskCampi', 'preferiti']);
 const MAX_DOC = 950000;                     // limite Firestore ~1 MiB per documento
 const PAGINA = 500, BLOCCO = 200;
 
@@ -353,7 +353,7 @@ export async function sincronizza() {
             if (sc === 'p') v = [...v.filter(r => !r.spazio), ...loc.filter(r => r.spazio)];
             else v = [...loc.filter(r => r.spazio !== sid), ...v.filter(r => !loc.some(l => l.id === r.id && !l.spazio)).map(r => ({ ...r, spazio: sid }))];
           }
-          await setImpostazioneGrezza(chiave, v); stato.impT[k] = t; if (sc === 'p') stato.impSporche = stato.impSporche.filter(x => x !== chiave); es.scaricati++;
+          await setImpostazioneGrezza(chiave, v); if (chiave === 'preferiti') import('./preferiti.js').then(p => p.ricaricaPreferiti()); stato.impT[k] = t; if (sc === 'p') stato.impSporche = stato.impSporche.filter(x => x !== chiave); es.scaricati++;
         } catch (_) { /* dato non valido */ }
       });
     }

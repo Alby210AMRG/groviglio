@@ -8,7 +8,7 @@
 
 import {
   getElementiTutti, openDB, getElemento, creaElemento, aggiornaElemento, eliminaElemento, eliminaElementi, scriviElementoGrezzo, segnalaModificati,
-  getImpostazione, setImpostazione, impostaSpazio, segnalaEliminati, registraNomiCampi,
+  getImpostazione, setImpostazione, impostaSpazio, segnalaEliminati, registraNomiCampi, confermaBozza, scartaBozza,
 } from './db.js';
 import { spazioAttivo, isAdmin, puoEliminare, registraApertura } from './sync.js';
 import { montaCronologia } from './cronologia.js';
@@ -126,6 +126,12 @@ async function caricaDefs() {
   // “Done” e “OK” servono solo ad Anytype: li nascondo (una volta sola; si possono riattivare da ⚙️ Campi)
   for (const r of _defs) for (const c of r.campi) {
     if (c.nascosto === undefined && /^(done|ok\??|creazione|origin|url tracking)$/i.test(c.nome.trim())) { c.nascosto = true; r.colonne = (r.colonne || []).filter(id => id !== c.id); pulito = true; }
+  }
+  /* 0.042: “Creazione” è la data di creazione di Anytype e nei ticket nuovi restava vuota (c'è già “Creato”, che si compila da sola):
+     la nascondo anche dove era stata mostrata, una volta sola per raccolta (da ⚙️ Campi si può rimostrare) */
+  for (const r of _defs) if (!r.nascostoCreazione) {
+    for (const c of r.campi) if (!c.nascosto && /^(data\s+)?(di\s+)?creazione(\s+ticket)?$/i.test(c.nome.trim())) { c.nascosto = true; r.colonne = (r.colonne || []).filter(id => id !== c.id); }
+    r.nascostoCreazione = true; pulito = true;
   }
   if (pulito) await salvaDefs();
   _trk = { ...TRACKING_BASE, ...((await getImpostazione('trackingLink', null)) || {}) };
@@ -619,12 +625,11 @@ async function impostaCampo(id, c, valore) {
   return cambiaChiusura;
 }
 
+/** Nuovo ticket (0.042): si apre una maschera vuota; il ticket esiste davvero solo quando premi “Crea” */
 async function nuovoTicket() {
   const r = raccolta();
-  const el = await creaElemento({ tipo: 'task', titolo: 'Nuovo ticket', raccoltaId: r.id, campi: {}, diario: [], spazio: r.spazio || null });
-  log('Ticket creato', 'sistema');
-  await renderRaccolte();
-  apriTicket(el.id, true);
+  const el = await creaElemento({ tipo: 'task', titolo: '', raccoltaId: r.id, campi: {}, diario: [], spazio: r.spazio || null, _bozza: true });
+  await apriTicket(el.id, true);
 }
 
 /* ─── Modifica diretta nelle celle ────────────────────────── */
@@ -740,7 +745,14 @@ function creaOverlay(classe) {
   ov.addEventListener('mousedown', e => { if (e.target === ov) chiudiOverlay(); });
   return ov.querySelector('.rac-modale');
 }
-function chiudiOverlay() {
+/* Bozza del nuovo ticket attualmente aperta: { id, haContenuto() } */
+let _bozza = null;
+async function chiudiOverlay() {
+  if (_bozza) {
+    const b = _bozza;
+    if (b.haContenuto() && !confirm('Annullare il nuovo ticket? Quello che hai scritto andrà perso.')) return;
+    _bozza = null; await scartaBozza(b.id);
+  }
   chiudiPopover();
   document.getElementById('rac-overlay')?.remove();
   if (document.getElementById('view-raccolte')?.classList.contains('active')) renderRaccolte();
@@ -752,6 +764,8 @@ export async function apriTicket(id, nuovo = false) {
   await caricaDefs();
   const el = await getElemento(id);
   if (!el) return;
+  nuovo = nuovo || !!el._bozza;
+  if (_bozza && _bozza.id !== id) { const b = _bozza; _bozza = null; await scartaBozza(b.id); }   // si apre un altro ticket: la bozza precedente non serve più
   const r = _defs.find(d => d.id === el.raccoltaId) || raccolta();
   const m = creaOverlay('rac-modale-ticket');
 
@@ -776,12 +790,13 @@ export async function apriTicket(id, nuovo = false) {
 
   m.innerHTML = `
     <div class="rac-m-testa">
-      <input class="rac-m-titolo" id="rac-titolo" value="${esc(el.titolo)}" aria-label="Titolo">
+      <input class="rac-m-titolo" id="rac-titolo" value="${nuovo ? esc(el._bozza && el.titolo === 'Senza titolo' ? '' : el.titolo) : esc(el.titolo)}" placeholder="${nuovo ? 'Titolo del ticket (es. numero d\'ordine)' : ''}" aria-label="Titolo">
       <span class="rac-chiuso-badge" id="rac-badge" ${el.completato ? '' : 'hidden'}>✅ Completato</span>
+      ${nuovo ? '' : `<button type="button" class="btn btn-ghost pref-stella" data-pref-id="${esc(el.id)}" aria-label="Preferito">☆</button>`}
       <button type="button" class="btn btn-ghost" data-azione="chiudi" aria-label="Chiudi">✕</button>
     </div>
     <div class="rac-m-corpo">
-      <details class="rac-dettagli" id="rac-dettagli">
+      <details class="rac-dettagli" id="rac-dettagli" ${nuovo ? 'open' : ''}>
         <summary>🗂️ Dettagli del ticket</summary>
         <div class="rac-campi">${r.campi.filter(c => !c.nascosto).map(disegnaCampo).join('')}</div>
       </details>
@@ -823,16 +838,16 @@ export async function apriTicket(id, nuovo = false) {
       </details>`}
     </div>
     <div class="rac-m-piede">
-      ${nuovo ? '' : `<button type="button" class="btn ${el.completato ? 'btn-secondary' : 'btn-primary'}" data-azione="stato">${el.completato ? '↩️ Riapri ticket' : '✅ Segna come completato'}</button>`}
-      ${puoEliminare(el) ? '<button type="button" class="btn btn-danger" data-azione="elimina">🗑️ Elimina ticket</button>' : ''}
+      ${nuovo ? '<button type="button" class="btn btn-primary" data-azione="crea">✅ Crea ticket</button><button type="button" class="btn btn-secondary" data-azione="annulla">Annulla</button>' : `<button type="button" class="btn ${el.completato ? 'btn-secondary' : 'btn-primary'}" data-azione="stato">${el.completato ? '↩️ Riapri ticket' : '✅ Segna come completato'}</button>`}
+      ${!nuovo && puoEliminare(el) ? '<button type="button" class="btn btn-danger" data-azione="elimina">🗑️ Elimina ticket</button>' : ''}
       ${!nuovo && _defs.length > 1 && !el.spazio ? '<button type="button" class="btn btn-secondary" data-azione="sposta" title="Sposta il ticket in un\'altra raccolta">📂 Sposta in…</button>' : ''}
-      ${spazioAttivo() ? `<button type="button" class="btn btn-ghost" data-azione="visibilita" title="Visibilità del ticket">${el.spazio ? '🤝 Condiviso' : '🔒 Privato'}</button>` : ''}
-      <span class="rac-m-info">Creato il ${dataIt(el.createdAt)} · si salva da solo</span>
+      ${!nuovo && spazioAttivo() ? `<button type="button" class="btn btn-ghost" data-azione="visibilita" title="Visibilità del ticket">${el.spazio ? '🤝 Condiviso' : '🔒 Privato'}</button>` : ''}
+      <span class="rac-m-info">${nuovo ? `Data di creazione: oggi, ${dataIt(el.createdAt)}` : `Creato il ${dataIt(el.createdAt)} · si salva da solo`}</span>
     </div>`;
 
   montaCollegamenti(m.querySelector('#rac-col'), id);
   montaCronologia(m.querySelector('#rac-cron'), id);   // chi ha cambiato cosa (solo elementi condivisi)
-  registraApertura(el);                                // segna chi ha aperto il ticket (solo condivisi)   // collegamenti con task, appunti, altri ticket
+  if (!nuovo) { registraApertura(el); import('./preferiti.js').then(p => p.registraRecente(el)); }   // chi ha aperto il ticket (solo condivisi) + elenco “Recenti”   // collegamenti con task, appunti, altri ticket
 
   /* Diario: più recente in alto */
   const disegnaDiario = () => {
@@ -942,7 +957,26 @@ export async function apriTicket(id, nuovo = false) {
   m.querySelectorAll('.rac-f-lungo').forEach(t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; t.addEventListener('input', () => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }); });
 
   /* Eventi */
-  m.querySelector('[data-azione="chiudi"]').addEventListener('click', chiudiOverlay);
+  m.querySelector('[data-azione="chiudi"]').addEventListener('click', () => chiudiOverlay());
+  /* Nuovo ticket: “Crea” lo rende vero; “Annulla” (o ✕, o clic fuori) lo scarta */
+  if (nuovo) {
+    const tit = m.querySelector('#rac-titolo');
+    _bozza = { id: el.id, haContenuto: () => !!(tit.value.trim() || Object.values(el.campi || {}).some(v => v !== '' && v != null && !(Array.isArray(v) && !v.length)) || (el.diario || []).some(d => d.testo) || (el.immagini || []).length || (el.collegamenti || []).length) };
+    const crea = async () => {
+      const t = tit.value.trim();
+      if (!t) { tit.focus(); tit.classList.add('errore'); (await import('./ui.js')).mostraToast('Scrivi il titolo del ticket', 'warning'); return; }
+      await aggiornaElemento(el.id, { titolo: t });
+      _bozza = null; await confermaBozza(el.id);
+      log(`Ticket creato: ${t}`, 'modifica');
+      document.getElementById('rac-overlay')?.remove();
+      await renderRaccolte();
+      apriTicket(el.id);
+    };
+    m.querySelector('[data-azione="crea"]').addEventListener('click', crea);
+    m.querySelector('[data-azione="annulla"]').addEventListener('click', () => chiudiOverlay());
+    tit.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); crea(); } });
+    tit.addEventListener('input', () => tit.classList.remove('errore'));
+  }
   m.querySelector('[data-azione="apri-tracking"]')?.addEventListener('click', () => {
     const u = urlTracking(r, el);
     if (u) window.open(u, '_blank', 'noopener');
@@ -1001,7 +1035,7 @@ export async function apriTicket(id, nuovo = false) {
     });
   }));
 
-  if (nuovo) { const t = m.querySelector('#rac-titolo'); t.focus(); t.select(); }
+  if (nuovo) { const t = m.querySelector('#rac-titolo'); const f = () => { t.focus(); t.select(); }; f(); requestAnimationFrame(f); setTimeout(f, 80); setTimeout(f, 300); }   // il focus sul titolo resiste anche al disegno ritardato dei collegamenti
 }
 
 /* ═══════════════════════════════════════════════════════════

@@ -3595,3 +3595,20 @@ body {
 .dash-sync.avviso, .dash-sync.corso { border-color: color-mix(in srgb, #d29922 60%, var(--border)); }
 .dash-sync.errore { border-color: color-mix(in srgb, #f85149 65%, var(--border)); }
 .dash-sync .dash-sync-testo { font-weight: 600; }
+
+/* ── 0.042: preferiti, recenti, nuovo ticket ── */
+.pref-stella { font-size: 1.3rem; line-height: 1; padding: 4px 8px; color: var(--text-muted); }
+.pref-stella.attiva { color: #f5b923; }
+.pref-stella:hover { color: #f5b923; }
+.rac-m-titolo.errore { outline: 2px solid var(--danger, #e5484d); border-radius: 6px; }
+.pf-wrap { max-width: 900px; margin: 0 auto; padding: 18px 18px 60px; }
+.pf-testa { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.pf-testa h2 { margin: 0; font-size: 1.25rem; }
+.pf-filtri { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.pf-lista { display: flex; flex-direction: column; gap: 6px; }
+.pf-riga { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2, var(--surface)); cursor: pointer; }
+.pf-riga:hover, .pf-riga:focus-visible { border-color: var(--accent, #f5b923); outline: 0; }
+.pf-ico { font-size: 1.3rem; flex-shrink: 0; }
+.pf-testo { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pf-titolo { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-sotto { font-size: .75rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

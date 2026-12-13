@@ -82,7 +82,10 @@ function promisify(req) {
 /* Gancio per la sincronizzazione: sync.js lo registra e riceve ogni modifica locale */
 let _hook = null;
 export function setHookModifica(f) { _hook = f; }
-const seg = (tipo, id) => { try { _hook && _hook(tipo, id); } catch (_) { /* la sync non deve mai bloccare il salvataggio */ } };
+/* Bozze (0.042): un nuovo ticket esiste nel database mentre lo compili ma finché non premi “Crea” non si vede nelle liste,
+   non viene sincronizzato e, se annulli, sparisce senza passare dal Cestino. */
+const _bozze = new Set(), _scartate = new Set();   // _scartate: evita che un salvataggio in ritardo (campo appena modificato) faccia “risorgere” una bozza annullata
+const seg = (tipo, id) => { if (_bozze.has(id)) return; try { _hook && _hook(tipo, id); } catch (_) { /* la sync non deve mai bloccare il salvataggio */ } };
 /* Utente collegato alla sincronizzazione (email): serve a segnare chi modifica un elemento condiviso */
 let _utenteSync = null;
 export const setUtenteSync = e => { _utenteSync = e || null; };
@@ -142,6 +145,7 @@ export async function creaElemento(dati) {
     chiusoIl:    dati.chiusoIl    || null,     // data di chiusura (solo ticket)
     chiusoOrigine: dati.chiusoOrigine || null,  // 'app' = chiuso in Groviglio (data certa); 'import' = stimata da Anytype
     scadenza:    dati.scadenza    || null,
+    ...(dati._bozza ? { _bozza: true } : {}),
     categoria:   dati.categoria   || null,     // eventi del calendario: 'evento' | 'compleanno'
     ricorrenza:  dati.ricorrenza  || null,     // eventi del calendario: 'annuale' | 'mensile'
     coloreCustom:dati.coloreCustom|| null,
@@ -161,10 +165,26 @@ export async function creaElemento(dati) {
     createdAt:   dati.createdAt   || ora,
     updatedAt:   dati.updatedAt   || ora,
   };
+  if (elemento._bozza) _bozze.add(elemento.id);
   await promisify(tx(STORES.elementi, 'readwrite').add(elemento));
   seg('el', elemento.id);
-  if (elemento.spazio) _hookAttivita?.({ tipo: 'crea', id: elemento.id, titolo: elemento.titolo });
+  if (elemento.spazio && !elemento._bozza) _hookAttivita?.({ tipo: 'crea', id: elemento.id, titolo: elemento.titolo });
   return elemento;
+}
+
+/** “Crea”: la bozza diventa un ticket vero (visibile, sincronizzato, registrato nell'attività condivisa) */
+export async function confermaBozza(id) {
+  _bozze.delete(id);
+  const e = await aggiornaElemento(id, { _bozza: false });
+  if (e.spazio) _hookAttivita?.({ tipo: 'crea', id, titolo: e.titolo });
+  return e;
+}
+/** “Annulla”: la bozza sparisce del tutto (niente Cestino, niente sincronizzazione) */
+export async function scartaBozza(id) { _bozze.delete(id); _scartate.add(id); await eliminaElementoGrezzo(id); }
+/** All'avvio: bozze rimaste da una chiusura improvvisa */
+export async function pulisciBozze() {
+  const tutti = await promisify(tx(STORES.elementi).getAll());
+  for (const e of tutti) if (e._bozza) await eliminaElementoGrezzo(e.id);
 }
 
 function statoDefault(tipo) {
@@ -180,12 +200,12 @@ function statoDefault(tipo) {
 /** Elementi "generali": esclude i ticket delle Raccolte, che hanno la loro vista */
 export async function getElementi() {
   const tutti = await promisify(tx(STORES.elementi).getAll());
-  return tutti.filter(el => !el.raccoltaId && el.tipo !== 'evento');   // gli eventi hanno il Calendario
+  return tutti.filter(el => !el._bozza && !el.raccoltaId && el.tipo !== 'evento');   // gli eventi hanno il Calendario
 }
 
 /** Tutti gli elementi, ticket delle Raccolte compresi (dashboard, Raccolte, import) */
 export async function getElementiTutti() {
-  return promisify(tx(STORES.elementi).getAll());
+  return (await promisify(tx(STORES.elementi).getAll())).filter(e => !e._bozza);
 }
 
 export async function getElemento(id) {
@@ -195,7 +215,8 @@ export async function getElemento(id) {
 export async function aggiornaElemento(id, updates) {
   const store    = tx(STORES.elementi, 'readwrite');
   const esistente = await promisify(store.get(id));
-  if (!esistente) throw new Error(`Elemento non trovato: ${id}`);
+  if (_scartate.has(id)) return esistente || null;     // bozza annullata nel frattempo: non la ricreo
+  if (!esistente) throw new Error(`Elemento non trovato: ${id}`);     // bozza annullata nel frattempo: non la ricreo
   const aggiornato = { ...esistente, ...updates, id, updatedAt: updates.updatedAt || new Date().toISOString() };   // updatedAt esplicito solo per gli import
   if (aggiornato.spazio) {
     const voci = diffCron(esistente, updates);
@@ -389,7 +410,7 @@ export async function cancellaChat(sessione = null) {
 
 /** Impostazioni che restano su questo dispositivo: chiavi API, indirizzo AI locale, elenchi modelli */
 export function soloLocale(chiave) {
-  return /^apiKey/.test(chiave) || chiave === 'localeUrl' || chiave === 'anytypeUrl' || chiave === 'localeModello' || chiave.startsWith('modelliCache_') || /^sync/.test(chiave);
+  return /^apiKey/.test(chiave) || chiave === 'localeUrl' || chiave === 'anytypeUrl' || chiave === 'localeModello' || chiave === 'recenti' || chiave.startsWith('modelliCache_') || /^sync/.test(chiave);
 }
 
 export async function esportaDB() {
