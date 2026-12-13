@@ -5,6 +5,12 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.043
+- **Backup completo**: l'export JSON, il backup automatico (le 5 copie interne e il file nella cartella) e l'import comprendono ora anche lo **Storico** (ticket archiviati) e il **Cestino**, oltre a elementi, impostazioni e chat. I vecchi file senza queste parti si importano ancora.
+- Fuori dal backup restano, di proposito: le chiavi API (hanno l'export cifrato) e i dati solo locali (Recenti, stato di sincronizzazione).
+
+---
+
 ## 0.042
 - **Nuovo ticket**: si apre una maschera vuota con il cursore sul titolo e i dettagli già aperti; il ticket esiste solo quando premi **Crea ticket** (Invio nel titolo fa lo stesso). **Annulla**, ✕ o un clic fuori lo scartano (con conferma se hai già scritto qualcosa), senza passare dal Cestino e senza sincronizzazione
 - Il campo **"Creazione"** (data di creazione di Anytype, sempre vuota) viene nascosto anche dove era stato mostrato; la data vera è "Creato", che parte da oggi e si compila da sola

@@ -1,5 +1,5 @@
 {
-  "version": "0.042",
+  "version": "0.043",
   "date": "2026-12-13",
-  "changelog": "Nuovo ticket con Crea/Annulla, Preferiti, Recenti, gruppo Task nel menu"
+  "changelog": "Il backup ora contiene davvero tutto: oltre a elementi, impostazioni e chat include lo Storico (ticket archiviati) e il Cestino. Vale per export JSON, backup automatico (copie interne e file nella cartella) e import; i vecchi file di backup si importano ancora."
 }

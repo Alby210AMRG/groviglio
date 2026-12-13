@@ -3,7 +3,7 @@
    Import / Export JSON completo con merge intelligente
    ============================================================ */
 
-import { esportaDB, importaDB } from './db.js';
+import { esportaCompleto, importaCompleto } from './backupcompleto.js';
 import { mostraToast } from './ui.js';
 
 /* ─── Export ──────────────────────────────────────────────── */
@@ -13,7 +13,7 @@ import { mostraToast } from './ui.js';
  */
 export async function esportaJSON() {
   try {
-    const dati = await esportaDB();
+    const dati = await esportaCompleto();
     const json  = JSON.stringify(dati, null, 2);
     const blob  = new Blob([json], { type: 'application/json' });
     const url   = URL.createObjectURL(blob);
@@ -68,17 +68,17 @@ export function importaJSON() {
         // Conferma utente
         const nEl = Array.isArray(dati.elementi) ? dati.elementi.length : 0;
         const ok  = confirm(
-          `Importare ${nEl} elementi da "${file.name}"?\n\n` +
+          `Importare ${nEl} elementi` + (dati.storico?.length ? `, ${dati.storico.length} ticket dello Storico` : '') + (dati.cestino?.length ? ` e ${dati.cestino.length} voci del Cestino` : '') + ` da "${file.name}"?\n\n` +
           `I dati esistenti NON verranno eliminati.\n` +
           `Verranno usati i record più recenti in caso di conflitto.`
         );
 
         if (!ok) { resolve(); return; }
 
-        const stats = await importaDB(dati);
+        const stats = await importaCompleto(dati);
 
         mostraToast(
-          `✅ Import: ${stats.aggiunti} aggiunti, ${stats.aggiornati} aggiornati, ${stats.ignorati} ignorati`,
+          `✅ Import: ${stats.aggiunti} aggiunti, ${stats.aggiornati} aggiornati, ${stats.ignorati} ignorati` + (stats.storico ? ` · Storico: ${stats.storico}` : '') + (stats.cestino ? ` · Cestino: ${stats.cestino}` : ''),
           'success',
           5000
         );

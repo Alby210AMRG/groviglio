@@ -52,6 +52,20 @@ export async function elencoStorico() {
   return tutti;
 }
 
+/** Ripristino da backup: aggiunge i ticket archiviati che mancano (o sono più recenti). Ritorna quanti ne ha scritti. */
+export async function importaStorico(lista) {
+  const db = await apriStoricoDB(); let n = 0;
+  try {
+    for (const e of lista) {
+      if (!e?.id) continue;
+      const ex = await rich(db.transaction('ticket').objectStore('ticket').get(e.id));
+      if (ex && String(ex.updatedAt || '') >= String(e.updatedAt || '')) continue;
+      const tx = db.transaction('ticket', 'readwrite'); tx.objectStore('ticket').put(e); await fineTx(tx); n++;
+    }
+  } finally { db.close(); }
+  return n;
+}
+
 function scarica(nome, oggetto) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(oggetto, null, 1)], { type: 'application/json' }));

@@ -3,7 +3,7 @@
    Backup automatico con notifica download
    ============================================================ */
 
-import { esportaDB } from './db.js';
+import { esportaCompleto } from './backupcompleto.js';
 import { getImpostazione, setImpostazione } from './db.js';
 
 const BACKUP_KEY_LAST = 'backupUltimaVolta';
@@ -66,7 +66,7 @@ export async function scaricaCopia(id) {
 
 /** Esegue un backup automatico adesso. Ritorna un riassunto per messaggi e registro. */
 export async function backupAutomaticoOra() {
-  const dati = await esportaDB();
+  const dati = await esportaCompleto();
   const json = JSON.stringify(dati);
   const ora = new Date();
   const esito = { n: dati.elementi?.length || 0, byte: json.length, interna: false, cartella: 'nessuna' };
@@ -159,7 +159,7 @@ async function controllaBackup() {
 async function preparaBanner() {
   try {
     // Prepara il backup in memoria (non scarica ancora)
-    const dati = await esportaDB();
+    const dati = await esportaCompleto();
     const json = JSON.stringify(dati, null, 2);
     _pendingBlob = new Blob([json], { type: 'application/json' });
     _pendingFilename = `groviglio_backup_${new Date().toISOString().split('T')[0]}.json`;
@@ -206,7 +206,7 @@ async function eseguiDownload() {
   }
   if (!_pendingBlob) {
     // Se non è già preparato, preparalo ora
-    const dati = await esportaDB();
+    const dati = await esportaCompleto();
     const json = JSON.stringify(dati, null, 2);
     _pendingBlob = new Blob([json], { type: 'application/json' });
     _pendingFilename = `groviglio_backup_${new Date().toISOString().split('T')[0]}.json`;

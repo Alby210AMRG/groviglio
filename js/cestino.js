@@ -66,6 +66,21 @@ export async function togliVoceRemota(id) {
   try { const tx = db.transaction('cestino', 'readwrite'); tx.objectStore('cestino').delete(id); await fine(tx); } finally { db.close(); }
 }
 
+/** Ripristino da backup: aggiunge le voci del cestino che mancano (salta quelle il cui elemento è già tornato nel Live) */
+export async function importaCestino(lista) {
+  const { getElemento } = await import('./db.js');
+  const db = await apriDB(); let n = 0;
+  try {
+    for (const v of lista) {
+      if (!v?.id || !v.elemento || await getElemento(v.id)) continue;
+      const ex = await rich(db.transaction('cestino').objectStore('cestino').get(v.id));
+      if (ex && String(ex.eliminatoIl || '') >= String(v.eliminatoIl || '')) continue;
+      const tx = db.transaction('cestino', 'readwrite'); tx.objectStore('cestino').put(v); await fine(tx); n++;
+    }
+  } finally { db.close(); }
+  return n;
+}
+
 export async function elencoCestino() {
   const db = await apriDB();
   try { return (await rich(db.transaction('cestino').objectStore('cestino').getAll())).sort((a, b) => b.eliminatoIl.localeCompare(a.eliminatoIl)); }
