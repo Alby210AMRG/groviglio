@@ -1,5 +1,5 @@
 {
-  "version": "0.044",
-  "date": "2026-12-13",
-  "changelog": "Condividere un progetto o un macroprogetto condivide anche tutti i suoi sottoelementi (e rendendolo privato tornano privati); barra mobile con Dashboard, Calendario, + centrato, AI, Impostazioni."
+  "version": "0.045",
+  "date": "2026-12-15",
+  "changelog": "Procedure per l'AI, avviso ticket doppi (anche in Storico e Cestino), copia layout tra raccolte, data di creazione e descrizione grande nei task, Elenco sempre aggiornato, pulsanti della mappa più grandi, nessuna riapertura dopo Crea ticket."
 }

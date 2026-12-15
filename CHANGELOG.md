@@ -5,6 +5,17 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.045
+- **Procedure**: nuova voce di menu dove scrivi le istruzioni (titolo, testo, parole chiave). Ogni procedura ha la spunta "visibile all'AI": l'assistente legge quelle spuntate (fino a circa 7000 caratteri, prima le più pertinenti alla domanda). Entrano nel backup e si sincronizzano con Firebase.
+- **Ticket doppi**: premendo "Crea ticket" (o rinominando un ticket) l'app cerca lo stesso nome in Live (aperti e completati), Storico e Cestino e avvisa, con le scelte "Apri quello esistente", "Crea comunque" o "Annulla".
+- **Copia layout** nelle raccolte: dispone colonne visibili, ordine, larghezze e ordinamento come in un'altra raccolta (campi abbinati per nome). Ogni raccolta ora ricorda il suo ordinamento.
+- **Task**: mostrano data e ora di creazione e dell'ultima modifica; la descrizione è grande (min. 10 righe) e ridimensionabile.
+- Dopo **Crea ticket** il dettaglio non si riapre più.
+- **Elenco** appunti e progetti: legge sempre i dati aggiornati, quindi il numero accanto alla voce e l'elenco coincidono (note create altrove prima non comparivano finché non riaprivi l'app).
+- **Mappa collegamenti**: pulsanti più grandi (44 px) con simboli leggibili.
+
+---
+
 ## 0.044
 - **Condivisione di progetti e macroprogetti**: il pulsante 🤝 condivide anche tutti i sottoelementi (task, note, sottoprogetti, a ogni livello); la conferma dice quanti sono. Rendendo privato il progetto tornano privati i sottoelementi che erano nello stesso spazio.
 - **Calendario animato (mobile)**: se per oggi c'è qualcosa (eventi, compleanni, scadenze), l'icona Calendario nella barra pulsa piano e mostra il totale del giorno.

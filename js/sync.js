@@ -24,7 +24,7 @@ import { setHookCestinoSync, voceCestino, idCestino, applicaVoceRemota, togliVoc
    Viene salvata solo su questo dispositivo (impostazione locale 'syncConfig'). */
 let FB = null;            // { apiKey, projectId }
 const dbUrl = () => `https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents`;
-const CHIAVI_IMPOSTAZIONI = new Set(['raccolte', 'trackingLink', 'taskCampi', 'preferiti']);
+const CHIAVI_IMPOSTAZIONI = new Set(['raccolte', 'trackingLink', 'taskCampi', 'preferiti', 'procedure']);
 const MAX_DOC = 950000;                     // limite Firestore ~1 MiB per documento
 const PAGINA = 500, BLOCCO = 200;
 

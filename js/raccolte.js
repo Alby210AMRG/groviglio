@@ -205,12 +205,88 @@ function htmlCella(c, el) {
    VISTA PRINCIPALE
 ═══════════════════════════════════════════════════════════ */
 let _priorUnificata = false;
+/* ─── Doppioni (0.045) ─────────────────────────────────────────
+   Un ticket con lo stesso nome/numero d'ordine esiste già? Cerco in Live (aperti e completati, tutte le raccolte),
+   nello Storico (archiviati) e nel Cestino; ignoro maiuscole, spazi doppi e il ticket stesso. */
+const normTit = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+async function trovaDoppioni(titolo, escludiId) {
+  const n = normTit(titolo); if (!n || n === 'senza titolo') return [];
+  const nomeRac = id => _defs.find(x => x.id === id)?.nome || 'altra raccolta';
+  const out = [];
+  for (const e of await getElementiTutti()) {
+    if (e.id === escludiId || !e.raccoltaId || normTit(e.titolo) !== n) continue;
+    out.push({ id: e.id, dove: 'live', testo: `${e.completato ? 'Completato' : 'Aperto'} · raccolta “${nomeRac(e.raccoltaId)}”` });
+  }
+  try { for (const e of await (await import('./storico.js')).elencoStorico()) if (e.id !== escludiId && normTit(e.titolo) === n) out.push({ id: e.id, dove: 'storico', testo: `Archiviato nello Storico${e.archiviatoIl ? ' il ' + new Date(e.archiviatoIl).toLocaleDateString('it-IT') : ''}` }); } catch (_) { /* senza storico si controlla il resto */ }
+  try { for (const v of await (await import('./cestino.js')).elencoCestino()) if (v.id !== escludiId && v.elemento?.raccoltaId && normTit(v.elemento.titolo) === n) out.push({ id: v.id, dove: 'cestino', testo: 'Nel Cestino (eliminato)' }); } catch (_) { /* idem */ }
+  return out;
+}
+
+/** Piccola finestra di scelta: ritorna la chiave del pulsante premuto ('annulla' con ✕, Esc o clic fuori) */
+function dialogo(titolo, corpoHtml, bottoni) {
+  return new Promise(ok => {
+    const ov = document.createElement('div'); ov.className = 'rac-overlay rac-overlay2';
+    ov.innerHTML = `<div class="rac-modale" role="alertdialog" aria-modal="true" style="max-width:520px"><div class="rac-m-testa"><strong style="flex:1">${esc(titolo)}</strong></div>
+      <div class="rac-m-corpo">${corpoHtml}</div>
+      <div class="rac-m-piede" style="flex-wrap:wrap;gap:8px">${bottoni.map(b => `<button type="button" class="btn ${b.classe || 'btn-secondary'}" data-k="${b.k}">${esc(b.testo)}</button>`).join('')}</div></div>`;
+    const fine = k => { dialogo.ultimoValore = ov.querySelector('select')?.value; document.removeEventListener('keydown', tasto, true); ov.remove(); ok(k); };
+    const tasto = e => { if (e.key === 'Escape') { e.stopPropagation(); fine('annulla'); } };
+    document.addEventListener('keydown', tasto, true);
+    ov.addEventListener('mousedown', e => { if (e.target === ov) fine('annulla'); });
+    ov.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => fine(b.dataset.k)));
+    document.body.appendChild(ov); ov.querySelector('[data-k]:last-child')?.focus();
+  });
+}
+
+async function dialogoDoppione(titolo, trovati, rinomina = false) {
+  const vivo = trovati.some(t => t.dove === 'live');
+  const corpo = `<p style="margin:0 0 10px">Esiste già un ticket chiamato <strong>${esc(titolo)}</strong>:</p>
+    <ul style="margin:0 0 10px;padding-left:20px">${trovati.slice(0, 6).map(t => `<li>${esc(t.testo)}</li>`).join('')}${trovati.length > 6 ? `<li>…e altri ${trovati.length - 6}</li>` : ''}</ul>
+    <p style="margin:0;color:var(--text-muted);font-size:.85rem">Potrebbe essere lo stesso ordine inserito due volte.</p>`;
+  return dialogo('⚠️ Ticket già presente', corpo, [
+    ...(vivo ? [{ k: 'apri', testo: 'Apri quello esistente', classe: 'btn-primary' }] : []),
+    { k: 'comunque', testo: rinomina ? 'Usa comunque questo nome' : 'Crea comunque' },
+    { k: 'annulla', testo: rinomina ? 'Torna al nome di prima' : 'Annulla' }]);
+}
+
+/* ─── Copia layout da un'altra raccolta (0.045) ───────────────
+   Colonne visibili e il loro ordine, larghezze e ordinamento di un'altra raccolta; i campi si abbinano per NOME
+   (senza maiuscole). Le colonne che nell'altra raccolta non hanno corrispondenza vengono tolte da questa. */
+async function copiaLayout(r) {
+  const altre = _defs.filter(x => x.id !== r.id); if (!altre.length) return;
+  const corpo = `<p style="margin:0 0 10px">Disponi le colonne di <strong>${esc(r.nome)}</strong> come in un'altra raccolta (colonne visibili, ordine, larghezze e ordinamento).</p>
+    <select class="form-select" id="cl-da" style="width:100%">${altre.map(x => `<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select>`;
+  const ris = await dialogo('📋 Copia layout da…', corpo, [{ k: 'copia', testo: 'Copia', classe: 'btn-primary' }, { k: 'annulla', testo: 'Annulla' }]);
+  const scelta = dialogo.ultimoValore;
+  if (ris !== 'copia' || !scelta) return;
+  const da = _defs.find(x => x.id === scelta); if (!da) return;
+  const nome = c => String(c.nome || '').trim().toLowerCase();
+  const perNome = new Map(r.campi.filter(c => !c.nascosto).map(c => [nome(c), c]));
+  const mappa = id => { if (id in SPECIALI) return id; const cs = campo(da, id); return cs ? (perNome.get(nome(cs))?.id || null) : null; };
+  const nuove = []; const mancanti = [];
+  for (const id of ordineColonne(da)) {
+    const cs = id in SPECIALI ? null : campo(da, id);
+    if (cs?.nascosto) continue;
+    const m = mappa(id); if (m) { if (!nuove.includes(m)) nuove.push(m); } else if (cs) mancanti.push(cs.nome);
+  }
+  if (!nuove.some(id => !(id in SPECIALI))) { (await import('./ui.js')).mostraToast(`Nessuna colonna in comune con “${da.nome}”: il layout non è stato cambiato`, 'warning'); return; }
+  r.colonne = nuove; r.colonneV = 2;
+  const larg = {}; for (const [id, w] of Object.entries(da.larghezze || {})) { const m = mappa(id); if (m) larg[m] = w; }
+  r.larghezze = larg;
+  if (da.sort?.col) { const m = mappa(da.sort.col); if (m) r.sort = { col: m, dir: da.sort.dir }; } else if (_sort?.col && da.id) { const m = mappa(_sort.col); if (m) r.sort = { col: m, dir: _sort.dir }; }
+  await salvaDefs();
+  log(`Layout copiato da “${da.nome}” a “${r.nome}” (${nuove.length} colonne)`, 'modifica');
+  (await import('./ui.js')).mostraToast(`Layout copiato da “${da.nome}”${mancanti.length ? ` · senza corrispondenza: ${mancanti.join(', ')}` : ''}`, mancanti.length ? 'warning' : 'success');
+  renderRaccolte();
+}
+
 export async function renderRaccolte() {
   const cont = document.getElementById('raccolte-container');
   if (!cont) return;
   await caricaDefs();
   if (!_priorUnificata) { _priorUnificata = true; await unificaPriorita(); await caricaDefs(); }   // una sola lista di priorità
   const r = raccolta();
+  if (r.sort?.col) _sort = r.sort;                  // ogni raccolta ricorda il suo ordinamento
 
   _cache = (await getElementiTutti()).filter(e => e.raccoltaId === r.id);
   const aperti = _cache.filter(e => !e.completato).length;
@@ -292,6 +368,7 @@ export async function renderRaccolte() {
           </div>
         </details>
         <button type="button" class="btn btn-secondary" data-azione="campi">⚙️ Campi</button>
+        ${_defs.length > 1 ? '<button type="button" class="btn btn-secondary" data-azione="copia-layout" title="Disponi le colonne di questa raccolta come quelle di un\'altra">📋 Copia layout</button>' : ''}
         ${spazioAttivo() ? `<button type="button" class="btn ${r.spazio ? 'btn-primary' : 'btn-secondary'}" data-azione="condividi-raccolta" title="Condividi la raccolta e i suoi ticket con lo spazio condiviso">🤝 ${r.spazio ? 'Condivisa' : 'Condividi'}</button>` : ''}
         <button type="button" class="btn btn-secondary" data-azione="azzera-filtri" title="Cancella la ricerca e torna alla scheda “Aperti”" ${(_query || _tab !== 'aperti') ? '' : 'disabled'}>↺ Azzera filtri</button>
         <button type="button" class="btn btn-secondary" data-azione="excel" title="Scarica tutti i ticket con tutti i dati in un file Excel">📊 Excel</button>
@@ -435,10 +512,11 @@ function collegaEventi(cont, r) {
       h.addEventListener('pointermove', muovi); h.addEventListener('pointerup', fine); h.addEventListener('pointercancel', fine);
     });
   });
-  cont.querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', () => {
+  cont.querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', async () => {
     const col = th.dataset.sort;
     _sort = { col, dir: _sort.col === col && _sort.dir === 'asc' ? 'desc' : 'asc' };
     try { localStorage.setItem('groviglio-sort', JSON.stringify(_sort)); } catch (_) { /* facoltativo */ }
+    r.sort = { ..._sort }; await salvaDefs();
     renderRaccolte();
   }));
 
@@ -479,6 +557,7 @@ function collegaEventi(cont, r) {
 
   cont.querySelector('[data-azione="nuovo"]')?.addEventListener('click', () => nuovoTicket());
   cont.querySelector('[data-azione="campi"]')?.addEventListener('click', () => apriGestioneCampi());
+  cont.querySelector('[data-azione="copia-layout"]')?.addEventListener('click', () => copiaLayout(r));
   cont.querySelector('[data-azione="condividi-raccolta"]')?.addEventListener('click', async () => {
     const r = raccolta(), sp = spazioAttivo(); if (!r || !sp) return;
     const tutti = (await getElementiTutti()).filter(t => t.raccoltaId === r.id);
@@ -965,12 +1044,17 @@ export async function apriTicket(id, nuovo = false) {
     const crea = async () => {
       const t = tit.value.trim();
       if (!t) { tit.focus(); tit.classList.add('errore'); (await import('./ui.js')).mostraToast('Scrivi il titolo del ticket', 'warning'); return; }
+      const dop = await trovaDoppioni(t, el.id);
+      if (dop.length) {
+        const sc = await dialogoDoppione(t, dop);
+        if (sc === 'annulla') return;
+        if (sc === 'apri') { const vivo = dop.find(d => d.dove === 'live'); _bozza = null; await scartaBozza(el.id); document.getElementById('rac-overlay')?.remove(); await renderRaccolte(); apriTicket(vivo.id); return; }
+      }
       await aggiornaElemento(el.id, { titolo: t });
       _bozza = null; await confermaBozza(el.id);
       log(`Ticket creato: ${t}`, 'modifica');
       document.getElementById('rac-overlay')?.remove();
       await renderRaccolte();
-      apriTicket(el.id);
     };
     m.querySelector('[data-azione="crea"]').addEventListener('click', crea);
     m.querySelector('[data-azione="annulla"]').addEventListener('click', () => chiudiOverlay());
@@ -1009,7 +1093,16 @@ export async function apriTicket(id, nuovo = false) {
   });
   m.querySelector('[data-azione="sposta"]')?.addEventListener('click', () => apriSposta(el, r));
   m.querySelector('#rac-titolo').addEventListener('change', async e => {
-    el.titolo = e.target.value.trim() || 'Senza titolo';
+    const nuovoTit = e.target.value.trim() || 'Senza titolo';
+    if (!nuovo && nuovoTit !== el.titolo) {          // rinomina di un ticket esistente: stesso controllo dei doppioni
+      const dop = await trovaDoppioni(nuovoTit, el.id);
+      if (dop.length) {
+        const sc = await dialogoDoppione(nuovoTit, dop, true);
+        if (sc === 'annulla') { e.target.value = el.titolo; return; }
+        if (sc === 'apri') { e.target.value = el.titolo; const vivo = dop.find(d => d.dove === 'live'); document.getElementById('rac-overlay')?.remove(); apriTicket(vivo.id); return; }
+      }
+    }
+    el.titolo = nuovoTit;
     await aggiornaElemento(el.id, { titolo: el.titolo });
   });
   const rinfresca = async () => { const aperto = m.querySelector('#rac-dettagli')?.open; await apriTicket(el.id); if (aperto) document.querySelector('#rac-dettagli')?.setAttribute('open', ''); };

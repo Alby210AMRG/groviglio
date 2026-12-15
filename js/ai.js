@@ -124,6 +124,7 @@ async function chiamaAI(testo) {
   let contescoTxt = buildContesto();
   if (_usaAppunti) {                                   // il calendario (compleanni, eventi, scadenze) fa parte dei dati dell'utente
     try { const cal = await (await import('./calendario.js')).testoCalendario(); if (cal) contescoTxt += `\n\n${cal}`; } catch (_) { /* senza calendario si risponde lo stesso */ }
+    try { const pr = await (await import('./procedure.js')).testoProcedureAI(testo); if (pr) contescoTxt += `\n\n${pr}`; } catch (e) { log('AI: procedure non disponibili: ' + e.message, 'errore'); }
     try { const tk = await testoTicketAI(); if (tk) contescoTxt += `\n\n${tk}`; } catch (e) { log('AI: elenco ticket non disponibile: ' + e.message, 'errore'); }
   }
   const storico = await getStoricoChatSessione(_sessione);

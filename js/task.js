@@ -18,6 +18,7 @@ const nuovoId = () => 'x' + Date.now().toString(36) + Math.random().toString(36)
 const oggiIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const breve = x => (String(x || '').includes('@') ? x.split('@')[0] : String(x || ''));
 const dataIt = s => { const [y, m, g] = String(s).split('T')[0].split('-'); return `${g}/${m}/${y}`; };
+const dataOraIt = iso => { const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 const oraIt = iso => new Date(iso).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 let _campi = [];   // campi personalizzati dei task: [{id, nome, tipo, opzioni:[]}]
@@ -173,12 +174,13 @@ export async function apriTask(id) {
       <div class="rac-m-testa"><input class="rac-m-titolo" id="tk-t" value="${esc(t.titolo)}" placeholder="${nuovo ? 'Titolo del nuovo task' : 'Titolo'}" aria-label="Titolo">
         ${t.spazio ? '<span class="rac-chiuso-badge">🤝 Condiviso</span>' : ''}${nuovo ? '' : `<button type="button" class="btn btn-ghost pref-stella" data-pref-id="${esc(t.id)}" aria-label="Preferito">☆</button>`}<button type="button" class="btn btn-ghost" data-x aria-label="Chiudi">✕</button></div>
       <div class="rac-m-corpo">
+        <div class="tk-date">${nuovo ? '🕐 Verrà creato adesso' : `🕐 Creato il ${esc(dataOraIt(t.createdAt))}${t.proprietario ? ` · ✍️ ${esc(breve(t.proprietario))}` : ''} · ✏️ Ultima modifica ${esc(dataOraIt(t.updatedAt))}`}</div>
         <div class="rac-campi">
           <div class="rac-f"><label class="rac-f-nome">Stato</label><select class="form-select" id="tk-stato">${STATI.map(([k, l]) => `<option value="${k}" ${statoTask(t) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="rac-f"><label class="rac-f-nome">Assegnato a</label><select class="form-select" id="tk-ass"><option value="">— nessuno —</option>${opz.map(m => `<option value="${esc(m)}" ${String(t.assegnato || '').toLowerCase() === m ? 'selected' : ''}>${esc(breve(m))}${m === _io ? ' (io)' : ''}</option>`).join('')}</select></div>
           <div class="rac-f"><label class="rac-f-nome">Priorità</label><select class="form-select" id="tk-prio">${['alta', 'media', 'bassa'].map(p => `<option value="${p}" ${(t.priorita || 'media') === p ? 'selected' : ''}>${p[0].toUpperCase() + p.slice(1)}</option>`).join('')}</select></div>
           <div class="rac-f"><label class="rac-f-nome">Scadenza</label><input class="form-input" type="date" id="tk-scad" value="${esc(t.scadenza ? String(t.scadenza).split('T')[0] : '')}"></div>
-          <div class="rac-f rac-f-largo"><label class="rac-f-nome">Descrizione</label><textarea class="form-input rac-f-lungo" id="tk-desc" rows="3">${esc(t.descrizione || '')}</textarea></div>
+          <div class="rac-f rac-f-largo"><label class="rac-f-nome">Descrizione</label><textarea class="form-input tk-desc" id="tk-desc" rows="10">${esc(t.descrizione || '')}</textarea></div>
           ${_campi.map(c => `<div class="rac-f${c.tipo === 'lungo' || c.tipo === 'etichette' ? ' rac-f-largo' : ''}"><label class="rac-f-nome">${esc(c.nome)}</label>${campoHtml(c, t.campi?.[c.id])}</div>`).join('')}
         </div>
 

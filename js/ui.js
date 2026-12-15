@@ -157,6 +157,7 @@ export async function navigaA(vista) {
     task:         'Task',
     cestino:      'Cestino',
     novita:       'Novità',
+    procedure:    'Procedure',
     registro:     'Registro e diagnostica',
     raccolte:     'Raccolte ticket',
     statistiche:  'Statistiche ticket',
@@ -175,10 +176,14 @@ export async function navigaA(vista) {
   const viewEl = document.getElementById(`view-${vista}`);
   if (viewEl) viewEl.classList.add('active');
 
+  // Le viste che usano i dati in memoria li rileggono dal database: note create altrove (sync, task, calendario) compaiono subito
+  if (['elenco', 'grafo', 'albero', 'tabella'].includes(vista)) { try { stato.elementi = await getElementi(); aggiornaBadgeSidebar(); } catch (_) { /* uso quelli in memoria */ } }
+
   // Carica contenuto vista
   switch (vista) {
     case 'dashboard':    await renderDashboard(); break;
     case 'cestino':      await (await import('./cestino.js')).renderCestino(); break;
+    case 'procedure':    await (await import('./procedure.js')).renderProcedure(); break;
     case 'novita':       await (await import('./novita.js')).renderNovita(); break;
     case 'registro':     await (await import('./registro.js')).renderRegistro(); break;
     case 'calendario':   await (await import('./calendario.js')).renderCalendario(); break;
