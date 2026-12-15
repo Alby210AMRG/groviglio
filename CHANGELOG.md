@@ -5,6 +5,15 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.048
+- **Cervello**: nuova vista 3D stile Jarvis (menu, sotto “Mappa collegamenti”). Ogni elemento è un neurone, ogni collegamento una sinapsi con impulsi di luce. Ci sono appunti, idee, progetti, task, procedure e tutti i ticket (quelli chiusi più tenui). Si ruota e si ingrandisce con dito o mouse; un tocco su un neurone mostra la scheda con “Apri”. Funziona anche offline (la libreria 3D è inclusa nell'app).
+- **Cervello · domande**: la barra in basso invia la domanda a Tic; la risposta compare in un pannello e i neuroni citati si illuminano, uniti da un percorso luminoso. La vista non modifica nessun dato.
+- **Cervello · opzioni**: filtri per tipo dalla legenda, rotazione automatica, “modo leggero” (meno effetti, per telefoni lenti) e pulsante per riportare la vista al centro. Se il dispositivo non supporta il 3D, un avviso rimanda alla Mappa.
+- **Tic**: quando cita una procedura, un ticket, un task, un progetto o una nota, ora mostra un **bottone** che la apre, al posto di un link non funzionante.
+- **Tic**: usa sempre gli appunti aggiornati (prima non vedeva quelli creati dopo l'avvio dell'app).
+- **Procedure**: una procedura già salvata si apre in **anteprima** formattata (“Scrivi” per modificarla). L'elenco è fatto di blocchi tipo documento, con parole chiave, numero di passi e data.
+- **Dettaglio elementi**: se un elemento è arrivato dopo l'avvio (sincronizzazione), il dettaglio si apre comunque.
+
 ## 0.047
 - **Tic**: l'assistente AI è ora una bolla con il logo di Groviglio (quello stagionale) in basso a destra, sopra qualsiasi pagina. Un tocco apre una mini chat; la chat è la stessa di prima (stessi provider e stesso storico). Se hai aperto un **ticket o un task**, Tic risponde su quello (e lo dice: "Sto guardando…", con una spunta per escluderlo). Si **trascina** dove vuoi (la posizione resta su questo dispositivo), **doppio clic** per rimetterlo al suo posto, e si nasconde da Impostazioni › Aspetto › "Mostra Tic". Il pulsante AI della barra mobile apre Tic. La voce "Chat AI" è uscita dal menu: la chat a schermo intero si apre dal pulsante ⤢ di Tic.
 - **Tools**: nuovo gruppo del menu, sotto "Appunti e progetti", con **Procedure**.

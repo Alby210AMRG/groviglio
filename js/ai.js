@@ -6,6 +6,7 @@
 import { getImpostazione, salvaMessaggioChat, getStoricoChatSessione, cancellaChat } from './db.js';
 import { mostraToast } from './ui.js';
 import { mdSicuro } from './procedure.js';
+import { codiceBreve } from './apri.js';
 import { log } from './logger.js';
 import { PROVIDERS, ELENCO_PROVIDER, providerValido, getChiave, chiamaProvider, testaProvider } from './providers.js';
 
@@ -135,12 +136,12 @@ function tronca(txt, max) {
   return (i > max * 0.5 ? t.slice(0, i) : t) + '\n(…elenco abbreviato per il limite del provider)';
 }
 
-async function chiamaAI(testo, scala = 1, extra = '') {
+async function chiamaAI(testo, scala = 1, extra = '', elementi = null) {
   const bud = { ...(BUDGET[_provider] || BUDGET_DEFAULT) };
   if (scala < 1) { bud.contestoChar = Math.floor((Number.isFinite(bud.contestoChar) ? bud.contestoChar : 24000) * scala); bud.storicoN = Math.max(1, Math.floor(bud.storicoN * scala)); bud.msgChar = Math.floor((Number.isFinite(bud.msgChar) ? bud.msgChar : 2000) * scala); bud.maxToken = Math.max(500, Math.floor(bud.maxToken * scala)); }
   // Sezioni in ordine di priorità: procedure scelte dall'utente, appunti/progetti, calendario, ticket
   const sezioni = [];
-  const base = buildContesto();
+  const base = buildContesto(elementi);
   let proc = '', cal = '', tk = '';
   if (_usaAppunti) {                                   // il calendario (compleanni, eventi, scadenze) fa parte dei dati dell'utente
     try { proc = await (await import('./procedure.js')).testoProcedureAI(testo); } catch (e) { log('AI: procedure non disponibili: ' + e.message, 'errore'); }
@@ -171,17 +172,21 @@ async function chiamaAI(testo, scala = 1, extra = '') {
     // Richiesta troppo grande per il provider (limite di token/minuto o di contesto): riprovo una volta con la metà
     if (scala === 1 && /request too large|tokens per minute|\bTPM\b|too many tokens|context.{0,20}(length|window)|maximum context/i.test(e.message || '')) {
       log(`AI [${_provider}]: richiesta troppo grande, riprovo con un contesto dimezzato`, 'sistema');
-      return chiamaAI(testo, 0.5, extra);
+      return chiamaAI(testo, 0.5, extra, elementi);
     }
     throw e;
   }
 }
 
 /** Tic (bolla flottante): stessa chat e stesso storico della chat a schermo intero; "extra" = l'elemento che l'utente ha aperto */
-export async function chiediTic(testo, extra = '') {
+export async function chiediTic(testo, extra = '', intestazione = null) {
   _provider = providerValido(await getImpostazione('providerAI', 'claude'));
   await salvaMessaggioChat({ role: 'user', content: testo, provider: _provider, sessione: _sessione });
-  const r = await chiamaAI(testo, 1, extra ? `L'UTENTE STA GUARDANDO QUESTO ELEMENTO (rispondi su di lui salvo diversa richiesta):\n${extra}` : '');
+  // Tic usa sempre gli appunti aggiornati: quelli creati dopo l'avvio non erano nel contesto della chat
+  let freschi = null;
+  if (_usaAppunti) { try { freschi = await (await import('./db.js')).getElementi(); } catch (_) { /* uso quelli della chat */ } }
+  const sez = intestazione ? `${intestazione}${extra ? '\n' + extra : ''}` : (extra ? `L'UTENTE STA GUARDANDO QUESTO ELEMENTO (rispondi su di lui salvo diversa richiesta):\n${extra}` : '');
+  const r = await chiamaAI(testo, 1, sez, freschi);
   await salvaMessaggioChat({ role: 'assistant', content: r, provider: _provider, sessione: _sessione });
   return r;
 }
@@ -217,7 +222,7 @@ export async function testoTicketAI() {
       return `${c.nome}=${String(v).slice(0, 50)}`;
     }).filter(Boolean).slice(0, 8);
     const nota = (e.diario || []).slice(-1)[0];
-    return `- ${e.titolo} · ${e.completato ? `completato ${dt(new Date(quando(e)).toISOString())}` : 'APERTO'}${r ? ` · ${r.nome}` : ''}` +
+    return `- ${e.titolo} [#${codiceBreve(e.id)}] · ${e.completato ? `completato ${dt(new Date(quando(e)).toISOString())}` : 'APERTO'}${r ? ` · ${r.nome}` : ''}` +
       (e.scadenza ? ` · scadenza ${dt(e.scadenza)}` : '') + (campi.length ? ` · ${campi.join('; ')}` : '') +
       (nota?.testo ? ` · ultima nota: ${String(nota.testo).replace(/\s+/g, ' ').slice(0, 100)}` : '');
   });
@@ -242,12 +247,13 @@ export function dettagliTask(el) {
   return '\n' + righe.join('\n');
 }
 
-function buildContesto() {
-  if (!_usaAppunti || !_contesto.length) return '';
+function buildContesto(elementi = null) {
+  const lista = elementi || _contesto;
+  if (!_usaAppunti || !lista.length) return '';
 
-  const desc = _contesto
+  const desc = lista
     .map(el =>
-      `### ${el.tipo.toUpperCase()}: ${el.titolo}\n${el.descrizione || '(nessuna descrizione)'}` +
+      `### ${el.tipo.toUpperCase()}: ${el.titolo} [#${codiceBreve(el.id)}]\n${el.descrizione || '(nessuna descrizione)'}` +
       (el.tag?.length ? `\nTag: ${el.tag.join(', ')}` : '') +
       dettagliTask(el)
     )
@@ -267,7 +273,9 @@ Puoi aiutare l'utente a:
 - Generare idee e sviluppare concetti
 - Analizzare progetti e task
 
-Rispondi sempre in italiano. Usa il markdown per formattare le risposte.`;
+Rispondi sempre in italiano. Usa il markdown per formattare le risposte.
+
+COLLEGAMENTI: ogni ticket, task, nota, progetto e procedura nei dati ha un codice tra parentesi, ad esempio [#a1b2c3]. Quando citi uno di questi elementi, scrivi un link markdown con il suo titolo e il suo codice: [Titolo](groviglio://a1b2c3). L'app lo mostra come un bottone che apre l'elemento. Usa solo codici che vedi nei dati, senza inventarne, e non scrivere altri indirizzi per aprire elementi dell'app.`;
 
   if (_usaAppunti && contesto) {
     const modoKnowledge = _usaInternet
@@ -302,6 +310,7 @@ function aggiungiBolla(msg) {
   // Markdown rendering per le risposte AI
   if (msg.role === 'assistant' && window.marked) {
     bubble.innerHTML = mdSicuro(msg.content || '');
+    import('./apri.js').then(m => m.preparaBottoni(bubble));
   } else {
     bubble.textContent = msg.content || '';
   }

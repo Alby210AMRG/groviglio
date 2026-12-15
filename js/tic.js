@@ -128,6 +128,7 @@ function bolla(ruolo, testo) {
   if (ruolo === 'user') d.textContent = testo;
   else {
     d.innerHTML = mdSicuro(testo);       // le risposte dell'AI possono citare testo dei ticket: niente script né gestori di eventi
+    import('./apri.js').then(m => m.preparaBottoni(d));   // i link a elementi/procedure diventano bottoni con l'icona giusta
     const c = document.createElement('button'); c.type = 'button'; c.className = 'tic-copia'; c.textContent = '📄 Copia';
     c.onclick = () => { navigator.clipboard?.writeText(testo); c.textContent = '✓ Copiato'; setTimeout(() => { c.textContent = '📄 Copia'; }, 1500); };
     d.appendChild(c);

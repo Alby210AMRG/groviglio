@@ -19,6 +19,7 @@ import { initTreeView, renderAlbero } from './tree.js';
 import { initTableView, renderTabella } from './tableview.js';
 import { initDashboard, renderDashboard } from './dashboard.js';
 import { initRaccolte, renderRaccolte, apriTicket } from './raccolte.js';
+import './apri.js';          // bottoni che aprono gli elementi citati da Tic
 import { spazioAttivo, isAdmin, puoEliminare } from './sync.js';
 import { impostaSpazio } from './db.js';
 import { apritori, montaCollegamenti, iconaDi, tipoDi } from './collegamenti.js';
@@ -164,6 +165,7 @@ export async function navigaA(vista) {
     statistiche:  'Statistiche ticket',
     elenco:       'Elenco appunti e progetti',
     grafo:        'Mappa collegamenti',
+    cervello:     'Cervello',
     albero:       'Struttura ad albero',
     tabella:      'Tabella elementi',
     chat:         'Tic · assistente AI',
@@ -195,6 +197,7 @@ export async function navigaA(vista) {
     case 'statistiche':  await (await import('./statistiche.js')).renderStatistiche(); break;
     case 'elenco':       await renderElenco(); break;
     case 'grafo':        await renderGrafo(); break;
+    case 'cervello':     await (await import('./cervello.js')).renderCervello(); break;
     case 'chat':         await renderChat(); break;
     case 'albero':       await renderAlbero(); break;
     case 'tabella':      await renderTabella(); break;
@@ -487,7 +490,10 @@ async function renderChat() {
    MODAL DETTAGLIO
 ═══════════════════════════════════════════════════════════ */
 export async function apriDettaglio(id) {
-  const el = stato.elementi.find(e => e.id === id);
+  let el = stato.elementi.find(e => e.id === id);
+  if (!el) {   // elemento creato o arrivato dopo l'avvio (sincronizzazione, bottone di Tic): ricarico l'elenco prima di arrendermi
+    try { stato.elementi = await getElementi(); el = stato.elementi.find(e => e.id === id); } catch (_) { /* resta non trovato */ }
+  }
   if (!el) return;
 
   stato.elementoAperto = el;

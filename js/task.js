@@ -151,7 +151,7 @@ export async function apriTask(id) {
   const bozza = { tipo: 'task', titolo: '', stato: 'da_fare', priorita: 'media', campi: {}, checklist: [], collegamenti: [], descrizione: '' };
   if (!nuovo) { const t0 = await getElemento(id); if (!t0) return; registraApertura(t0); import('./preferiti.js').then(p => p.registraRecente(t0)); }
   document.getElementById('tk-overlay')?.remove();
-  if (!nuovo) window.__ticCtx = { overlayId: 'tk-overlay', etichetta: 'questo task', fn: async () => { const [{ getElemento: ge }, { dettagliTask }] = await Promise.all([import('./db.js'), import('./ai.js')]); const x = await ge(id); return x ? `TASK: ${x.titolo}\n${x.descrizione || ''}\n${dettagliTask(x)}` : ''; } };
+  if (!nuovo) window.__ticCtx = { overlayId: 'tk-overlay', etichetta: 'questo task', fn: async () => { const [{ getElemento: ge }, { dettagliTask }] = await Promise.all([import('./db.js'), import('./ai.js')]); const x = await ge(id); return x ? `TASK: ${x.titolo} [#${(x.id || '').replace(/-/g, '').slice(0, 6)}]\n${x.descrizione || ''}\n${dettagliTask(x)}` : ''; } };
   const ov = document.createElement('div'); ov.id = 'tk-overlay'; ov.className = 'rac-overlay';
   document.body.appendChild(ov);
   const sp = spazioAttivo();

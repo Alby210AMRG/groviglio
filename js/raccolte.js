@@ -6,6 +6,7 @@
    Le definizioni delle raccolte stanno nelle impostazioni ('raccolte').
    ============================================================ */
 
+import { codiceBreve } from './apri.js';
 import {
   getElementiTutti, openDB, getElemento, creaElemento, aggiornaElemento, eliminaElemento, eliminaElementi, scriviElementoGrezzo, segnalaModificati,
   getImpostazione, setImpostazione, impostaSpazio, segnalaEliminati, registraNomiCampi, confermaBozza, scartaBozza,
@@ -972,7 +973,7 @@ export async function apriTicket(id, nuovo = false) {
     };
     const campi = r.campi.map(c => { const v = val(c); return v == null ? null : `- ${c.nome}: ${v}`; }).filter(Boolean).join('\n');
     const diario = [...(el.diario || [])].sort((a, b) => (a.data || '').localeCompare(b.data || '')).map(d => `- ${d.data || ''}${d.ora ? ' ' + oraIt(d.ora) : ''}${d.autore ? ' (' + d.autore + ')' : ''}: ${d.testo || ''}`).join('\n');
-    return `TICKET: ${el.titolo}\nStato: ${el.completato ? 'chiuso/completato' : 'aperto'}\nCreato il: ${dataIt(el.createdAt)}\n\nCAMPI:\n${campi || '(nessuno)'}\n\nDESCRIZIONE:\n${el.descrizione || '(vuota)'}\n\nDIARIO (cronologico):\n${diario || '(vuoto)'}`;
+    return `TICKET: ${el.titolo} [#${codiceBreve(el.id)}]\nStato: ${el.completato ? 'chiuso/completato' : 'aperto'}\nCreato il: ${dataIt(el.createdAt)}\n\nCAMPI:\n${campi || '(nessuno)'}\n\nDESCRIZIONE:\n${el.descrizione || '(vuota)'}\n\nDIARIO (cronologico):\n${diario || '(vuoto)'}`;
   };
   window.__ticCtx = { overlayId: 'rac-overlay', etichetta: `ticket ${el.titolo || 'nuovo'}`, fn: () => testoContesto() };   // Tic risponde su questo ticket finché la maschera è aperta
   /* Immagini del ticket: compresse prima di essere salvate */

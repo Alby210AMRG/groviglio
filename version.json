@@ -1,5 +1,5 @@
 {
-  "version": "0.047",
+  "version": "0.048",
   "date": "2026-12-15",
-  "changelog": "Tic: l'assistente AI come bolla con il logo di Groviglio (trascinabile, mini chat che sa che ticket/task stai guardando). Nuovo gruppo Tools con Procedure; le procedure ora si scrivono in Markdown con anteprima."
+  "changelog": "Cervello 3D (stile Jarvis) con domande a Tic; bottoni di Tic che aprono ticket, task, progetti e procedure; procedure in anteprima e a blocchi tipo documento."
 }

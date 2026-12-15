@@ -5,6 +5,7 @@
    "visibile all'AI". Sono salvate nelle impostazioni ("procedure"): entrano nel backup e si sincronizzano con Firebase.
    ============================================================ */
 import { getImpostazione, setImpostazione } from './db.js';
+import { codiceBreve } from './apri.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** Markdown → HTML, ripulito: tolgo script, iframe e gestori di eventi (le procedure sono tue, ma si sincronizzano e sono testo libero) */
@@ -16,8 +17,28 @@ export function mdSicuro(testo) {
     for (const a of [...n.attributes]) {
       if (/^on/i.test(a.name) || (/^(href|src|xlink:href)$/i.test(a.name) && /^\s*(javascript|data):/i.test(a.value) && !(a.name === 'src' && /^data:image\//i.test(a.value)))) n.removeAttribute(a.name);
     }
-    if (n.tagName === 'A') { n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener noreferrer'); }
+    if (n.tagName === 'A') {
+      const m = /^\s*groviglio:\/\/#?([0-9a-f]{4,12})\s*$/i.exec(n.getAttribute('href') || '');
+      if (m) {   // link a un elemento o a una procedura: diventa un bottone che li apre (vedi apri.js)
+        n.setAttribute('href', '#'); n.removeAttribute('target'); n.removeAttribute('rel');
+        n.className = 'gv-btn'; n.setAttribute('data-gv', m[1].toLowerCase()); n.setAttribute('role', 'button');
+        if (!n.textContent.trim()) n.setAttribute('data-gv-vuoto', '1');
+      } else { n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener noreferrer'); }
+    }
   });
+  // Se l'AI scrive solo il codice "[#abc123]" senza link, lo trasformo comunque in un bottone
+  const w = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT); const daSost = [];
+  for (let t = w.nextNode(); t; t = w.nextNode()) { if (!t.parentElement?.closest('a, code, pre') && /\[#[0-9a-f]{6}\]/i.test(t.nodeValue)) daSost.push(t); }
+  for (const t of daSost) {
+    const frag = doc.createDocumentFragment();
+    t.nodeValue.split(/(\[#[0-9a-f]{6}\])/i).forEach(parte => {
+      const m = /^\[#([0-9a-f]{6})\]$/i.exec(parte);
+      if (!m) { if (parte) frag.appendChild(doc.createTextNode(parte)); return; }
+      const a = doc.createElement('a'); a.className = 'gv-btn'; a.setAttribute('href', '#'); a.setAttribute('role', 'button');
+      a.setAttribute('data-gv', m[1].toLowerCase()); a.setAttribute('data-gv-vuoto', '1'); a.textContent = 'apri'; frag.appendChild(a);
+    });
+    t.parentNode.replaceChild(frag, t);
+  }
   return doc.body.firstChild.innerHTML;
 }
 let _lista = [];
@@ -41,16 +62,33 @@ export async function renderProcedure() {
       <p class="pr-sotto">Istruzioni che l'assistente AI può leggere per sapere cosa fare. ${nAI} su ${_lista.length} visibili all'AI.</p></div>
       <button type="button" class="btn btn-primary" id="pr-nuova">＋ Nuova procedura</button></div>
     <input class="form-input pr-cerca" id="pr-cerca" placeholder="Cerca nelle procedure…" value="${esc(_query)}">
-    ${vis.length ? vis.map(p => `<article class="pr-card" data-id="${esc(p.id)}">
-        <div class="pr-card-testa"><strong>${esc(p.titolo)}</strong>
-          <span class="pr-ai ${p.aiVisibile ? 'on' : ''}" title="${p.aiVisibile ? 'L\'AI può leggerla' : 'Non visibile all\'AI'}">${p.aiVisibile ? '🤖 visibile all\'AI' : '🔒 solo tua'}</span></div>
+    ${vis.length ? `<div class="pr-griglia">${vis.map(p => {
+        const righe = (p.testo || '').split('\n').filter(r => r.trim());
+        const passi = righe.filter(r => /^\s*(\d+[.)]|[-*]\s+\[[ xX]\]|[-*]\s)/.test(r)).length;
+        const parole = (p.testo || '').trim().split(/\s+/).filter(Boolean).length;
+        const data = p.updatedAt ? new Date(p.updatedAt).toLocaleDateString('it-IT') : '';
+        return `<article class="pr-card pr-doc" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="Apri ${esc(p.titolo)}">
+        <div class="pr-doc-banda"><span class="pr-doc-ico">📄</span><span class="pr-ai ${p.aiVisibile ? 'on' : ''}" title="${p.aiVisibile ? 'L\'AI può leggerla' : 'Non visibile all\'AI'}">${p.aiVisibile ? '🤖 AI' : '🔒'}</span></div>
+        <h3 class="pr-doc-titolo">${esc(p.titolo)}</h3>
         ${(p.tag || []).length ? `<div class="pr-tag">${p.tag.map(t => `<span class="pr-chip">${esc(t)}</span>`).join('')}</div>` : ''}
-        <div class="pr-anteprima pr-md">${mdSicuro((p.testo || '').slice(0, 600))}</div></article>`).join('')
+        <div class="pr-anteprima pr-md">${mdSicuro((p.testo || '').slice(0, 500))}</div>
+        <div class="pr-doc-piede"><span>${passi ? `${passi} ${passi === 1 ? 'passo' : 'passi'}` : `${parole} parole`}</span><span>${data}</span></div></article>`;
+      }).join('')}</div>`
       : `<div class="pr-vuoto">${_lista.length ? 'Nessuna procedura corrisponde alla ricerca.' : 'Non hai ancora scritto nessuna procedura. Premi “Nuova procedura” per iniziare.'}</div>`}
   </div>`;
   box.querySelector('#pr-nuova').addEventListener('click', () => apriEditor(null));
   box.querySelector('#pr-cerca').addEventListener('input', e => { _query = e.target.value; renderProcedure().then(() => { const c = document.getElementById('pr-cerca'); c?.focus(); c?.setSelectionRange(c.value.length, c.value.length); }); });
-  box.querySelectorAll('.pr-card').forEach(c => c.addEventListener('click', () => apriEditor(c.dataset.id)));
+  box.querySelectorAll('.pr-card').forEach(c => {
+    c.addEventListener('click', () => apriEditor(c.dataset.id));
+    c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apriEditor(c.dataset.id); } });
+  });
+}
+
+/** Apre una procedura dall'esterno (es. dal bottone di Tic): in anteprima, come quando la apri dall'elenco */
+export async function apriProcedura(id) {
+  _lista = await leggiProcedure();
+  if (!_lista.some(x => x.id === id)) return false;
+  apriEditor(id); return true;
 }
 
 function apriEditor(id) {
@@ -73,14 +111,17 @@ function apriEditor(id) {
   const chiudi = () => ov.remove();
   ov.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', chiudi));
   ov.addEventListener('mousedown', e => { if (e.target === ov) chiudi(); });
-  ov.querySelector('#pr-t').focus();
+  if (!p) ov.querySelector('#pr-t').focus();
   ov.querySelectorAll('.pr-scheda').forEach(b => b.addEventListener('click', () => {
     const vedi = b.dataset.sc === 'vedi';
     ov.querySelectorAll('.pr-scheda').forEach(x => x.classList.toggle('attiva', x === b));
     const ta = ov.querySelector('#pr-testo'), pv = ov.querySelector('#pr-vedi');
     if (vedi) pv.innerHTML = mdSicuro(ta.value) || '<em>Niente da mostrare.</em>';
     ta.hidden = vedi; pv.hidden = !vedi;
+    if (!vedi) ta.focus();
   }));
+  // Una procedura già salvata si apre in anteprima (formattata); “Scrivi” per modificarla
+  if (p) ov.querySelector('.pr-scheda[data-sc="vedi"]').click();
   ov.querySelector('#pr-salva').addEventListener('click', async () => {
     const titolo = ov.querySelector('#pr-t').value.trim();
     if (!titolo) { ov.querySelector('#pr-t').focus(); return; }
@@ -105,7 +146,7 @@ export async function testoProcedureAI(domanda = '') {
   vis.sort((a, b) => punti(b) - punti(a));
   const LIMITE = 7000; let usati = 0; const blocchi = []; const esclusi = [];
   for (const p of vis) {
-    const b = `### ${p.titolo}${p.tag?.length ? ` (parole chiave: ${p.tag.join(', ')})` : ''}\n${p.testo.trim()}`;
+    const b = `### ${p.titolo} [#${codiceBreve(p.id)}]${p.tag?.length ? ` (parole chiave: ${p.tag.join(', ')})` : ''}\n${p.testo.trim()}`;
     if (usati + b.length > LIMITE) { esclusi.push(p.titolo); continue; }
     blocchi.push(b); usati += b.length;
   }
