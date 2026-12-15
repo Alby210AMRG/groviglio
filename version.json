@@ -1,5 +1,5 @@
 {
   "version": "0.045",
   "date": "2026-12-15",
-  "changelog": "Procedure per l'AI, avviso ticket doppi (anche in Storico e Cestino), copia layout tra raccolte, data di creazione e descrizione grande nei task, Elenco sempre aggiornato, pulsanti della mappa più grandi, nessuna riapertura dopo Crea ticket."
+  "changelog": "Procedure per l'AI, avviso ticket doppi (anche in Storico e Cestino), copia layout tra raccolte, data di creazione e descrizione grande nei task, Elenco sempre aggiornato, pulsanti della mappa più grandi, nessuna riapertura dopo Crea ticket. Groq: nuovo modello predefinito (gpt-oss-120b) e passaggio automatico se il modello non esiste più."
 }

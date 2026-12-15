@@ -12,6 +12,7 @@ Formato: `[versione] – data – descrizione`
 - **Task**: mostrano data e ora di creazione e dell'ultima modifica; la descrizione è grande (min. 10 righe) e ridimensionabile.
 - Dopo **Crea ticket** il dettaglio non si riapre più.
 - **Elenco** appunti e progetti: legge sempre i dati aggiornati, quindi il numero accanto alla voce e l'elenco coincidono (note create altrove prima non comparivano finché non riaprivi l'app).
+- **Groq**: il modello predefinito è ora `openai/gpt-oss-120b`, perché `llama-3.3-70b-versatile` non è più disponibile sul piano gratuito (errore "does not exist or you do not have access"). Se un modello scelto non esiste più, l'app passa da sola a quello consigliato e riprova.
 - **Mappa collegamenti**: pulsanti più grandi (44 px) con simboli leggibili.
 
 ---

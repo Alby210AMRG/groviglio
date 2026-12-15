@@ -35,7 +35,7 @@ export const PROVIDERS = {
   groq: {
     id: 'groq', label: 'Groq (gratis)', avatar: '⚡',
     chiaveSetting: 'apiKeyGroq', modelloSetting: 'modelloGroq',
-    modelloDefault: 'llama-3.3-70b-versatile',
+    modelloDefault: 'openai/gpt-oss-120b',     // 0.045: llama-3.3-70b-versatile non è più disponibile sul piano gratuito
     link: 'https://console.groq.com/keys', linkLabel: 'console.groq.com',
     placeholder: 'gsk_…', serveChiave: true,
   },
@@ -125,9 +125,24 @@ async function configOpenAICompat(id) {
  * @param {{system:string, messaggi:{role:string,content:string}[], maxToken?:number, temperatura?:number, timeoutMs?:number}} opz
  * @returns {Promise<string>}
  */
-export async function chiamaProvider(id, opz) {
+export async function chiamaProvider(id, opz, _ritentato = false) {
   const p = PROVIDERS[id];
   if (!p) throw new Error('Provider AI non configurato');
+  try { return await chiamaProviderBase(id, opz); }
+  catch (e) {
+    // Modello ritirato o senza accesso: passo una volta al modello consigliato e riprovo (e lo ricordo)
+    const attuale = await getModello(id);
+    if (!_ritentato && p.modelloDefault && attuale !== p.modelloDefault && /does not exist|do not have access|model_not_found|decommission|not found|no longer (available|supported)/i.test(e.message || '')) {
+      await setModello(id, p.modelloDefault);
+      try { (await import('./logger.js')).log(`AI ${p.label}: il modello ${attuale} non è disponibile, passo a ${p.modelloDefault}`, 'sistema'); } catch (_) { /* il log non è essenziale */ }
+      return chiamaProvider(id, opz, true);
+    }
+    throw e;
+  }
+}
+
+async function chiamaProviderBase(id, opz) {
+  const p = PROVIDERS[id];
   const { system, messaggi, maxToken = 4096, temperatura = 0.7, timeoutMs = 60000 } = opz;
   const modello = await getModello(id);
   if (!modello) {

@@ -2155,7 +2155,7 @@ async function renderImpostazioni() {
               🤖 AI gratuita e AI locale
             </div>
             <div style="font-size:.78rem;color:var(--text-secondary);line-height:1.7">
-              <strong style="color:var(--text-primary)">Groq (gratis):</strong> crea una chiave su console.groq.com, incollala in Impostazioni → Intelligenza Artificiale e premi "Aggiorna modelli".<br>
+              <strong style="color:var(--text-primary)">Groq (gratis):</strong> il modello consigliato è <code>openai/gpt-oss-120b</code> (il vecchio Llama 3.3 non è più disponibile gratis). Crea una chiave su console.groq.com, incollala in Impostazioni → Intelligenza Artificiale e premi "Aggiorna modelli".<br>
               <strong style="color:var(--text-primary)">AI locale (Ollama):</strong> funziona solo sul PC dove gira Ollama.
               1) Avvia Ollama (si apre da solo dopo l'installazione, oppure scrivi <code>ollama serve</code>).
               2) Per vedere i modelli installati scrivi <code>ollama list</code>; per vedere quello in uso <code>ollama ps</code>.
