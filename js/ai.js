@@ -5,6 +5,7 @@
 
 import { getImpostazione, salvaMessaggioChat, getStoricoChatSessione, cancellaChat } from './db.js';
 import { mostraToast } from './ui.js';
+import { mdSicuro } from './procedure.js';
 import { log } from './logger.js';
 import { PROVIDERS, ELENCO_PROVIDER, providerValido, getChiave, chiamaProvider, testaProvider } from './providers.js';
 
@@ -134,7 +135,7 @@ function tronca(txt, max) {
   return (i > max * 0.5 ? t.slice(0, i) : t) + '\n(…elenco abbreviato per il limite del provider)';
 }
 
-async function chiamaAI(testo, scala = 1) {
+async function chiamaAI(testo, scala = 1, extra = '') {
   const bud = { ...(BUDGET[_provider] || BUDGET_DEFAULT) };
   if (scala < 1) { bud.contestoChar = Math.floor((Number.isFinite(bud.contestoChar) ? bud.contestoChar : 24000) * scala); bud.storicoN = Math.max(1, Math.floor(bud.storicoN * scala)); bud.msgChar = Math.floor((Number.isFinite(bud.msgChar) ? bud.msgChar : 2000) * scala); bud.maxToken = Math.max(500, Math.floor(bud.maxToken * scala)); }
   // Sezioni in ordine di priorità: procedure scelte dall'utente, appunti/progetti, calendario, ticket
@@ -147,7 +148,7 @@ async function chiamaAI(testo, scala = 1) {
     try { tk = await testoTicketAI(); } catch (e) { log('AI: elenco ticket non disponibile: ' + e.message, 'errore'); }
   }
   let resto = bud.contestoChar; let tagliato = false;
-  for (const t of [proc, base, cal, tk]) {
+  for (const t of [extra, proc, base, cal, tk]) {
     if (!t) continue;
     const x = Number.isFinite(resto) ? tronca(t, resto) : t;
     if (x.length < t.length) tagliato = true;
@@ -170,10 +171,19 @@ async function chiamaAI(testo, scala = 1) {
     // Richiesta troppo grande per il provider (limite di token/minuto o di contesto): riprovo una volta con la metà
     if (scala === 1 && /request too large|tokens per minute|\bTPM\b|too many tokens|context.{0,20}(length|window)|maximum context/i.test(e.message || '')) {
       log(`AI [${_provider}]: richiesta troppo grande, riprovo con un contesto dimezzato`, 'sistema');
-      return chiamaAI(testo, 0.5);
+      return chiamaAI(testo, 0.5, extra);
     }
     throw e;
   }
+}
+
+/** Tic (bolla flottante): stessa chat e stesso storico della chat a schermo intero; "extra" = l'elemento che l'utente ha aperto */
+export async function chiediTic(testo, extra = '') {
+  _provider = providerValido(await getImpostazione('providerAI', 'claude'));
+  await salvaMessaggioChat({ role: 'user', content: testo, provider: _provider, sessione: _sessione });
+  const r = await chiamaAI(testo, 1, extra ? `L'UTENTE STA GUARDANDO QUESTO ELEMENTO (rispondi su di lui salvo diversa richiesta):\n${extra}` : '');
+  await salvaMessaggioChat({ role: 'assistant', content: r, provider: _provider, sessione: _sessione });
+  return r;
 }
 
 /* ─── System prompt contestuale ──────────────────────────── */
@@ -216,7 +226,7 @@ export async function testoTicketAI() {
 }
 
 /** Per i task (non per i ticket) aggiungo stato, assegnatario, scadenza, attività e commenti: senza questi l'AI vedeva solo titolo e descrizione */
-function dettagliTask(el) {
+export function dettagliTask(el) {
   if (el.tipo !== 'task' || el.raccoltaId) return '';
   const STATO = { da_fare: 'Da fare', in_corso: 'In corso', fatto: 'Fatto' };
   const stato = STATO[el.stato] || (el.completato ? 'Fatto' : 'Da fare');
@@ -247,7 +257,7 @@ function buildContesto() {
 }
 
 function buildSystemPrompt(contesto) {
-  const basePrompt = `Sei un assistente integrato in Groviglio, l'app personale dell'utente per gestire appunti, idee, progetti e task.
+  const basePrompt = `Sei Tic, l'assistente integrato in Groviglio, l'app personale dell'utente per gestire appunti, idee, progetti e task.
 
 Puoi aiutare l'utente a:
 - Rispondere a domande sui suoi appunti
@@ -291,7 +301,7 @@ function aggiungiBolla(msg) {
 
   // Markdown rendering per le risposte AI
   if (msg.role === 'assistant' && window.marked) {
-    bubble.innerHTML = window.marked.parse(msg.content || '');
+    bubble.innerHTML = mdSicuro(msg.content || '');
   } else {
     bubble.textContent = msg.content || '';
   }

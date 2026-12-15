@@ -42,6 +42,7 @@ export async function applicaLogo() {
   const fav = document.querySelector('link[rel="icon"][sizes="32x32"]');
   if (fav) fav.href = s ? urlStagione(s, 96) : FAVICON;
   document.documentElement.dataset.logo = s ? s.id : '';
+  import('./tic.js').then(t => t.aggiornaLogoTic()).catch(() => {});
 }
 
 export async function setLogoModo(modo) {

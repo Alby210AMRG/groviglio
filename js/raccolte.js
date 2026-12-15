@@ -974,6 +974,7 @@ export async function apriTicket(id, nuovo = false) {
     const diario = [...(el.diario || [])].sort((a, b) => (a.data || '').localeCompare(b.data || '')).map(d => `- ${d.data || ''}${d.ora ? ' ' + oraIt(d.ora) : ''}${d.autore ? ' (' + d.autore + ')' : ''}: ${d.testo || ''}`).join('\n');
     return `TICKET: ${el.titolo}\nStato: ${el.completato ? 'chiuso/completato' : 'aperto'}\nCreato il: ${dataIt(el.createdAt)}\n\nCAMPI:\n${campi || '(nessuno)'}\n\nDESCRIZIONE:\n${el.descrizione || '(vuota)'}\n\nDIARIO (cronologico):\n${diario || '(vuoto)'}`;
   };
+  window.__ticCtx = { overlayId: 'rac-overlay', etichetta: `ticket ${el.titolo || 'nuovo'}`, fn: () => testoContesto() };   // Tic risponde su questo ticket finché la maschera è aperta
   /* Immagini del ticket: compresse prima di essere salvate */
   const disegnaImmagini = () => {
     const g = m.querySelector('#rac-img-griglia'); if (!g) return;

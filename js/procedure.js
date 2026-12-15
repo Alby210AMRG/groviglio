@@ -7,6 +7,19 @@
 import { getImpostazione, setImpostazione } from './db.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/** Markdown → HTML, ripulito: tolgo script, iframe e gestori di eventi (le procedure sono tue, ma si sincronizzano e sono testo libero) */
+export function mdSicuro(testo) {
+  const grezzo = window.marked ? window.marked.parse(String(testo || ''), { breaks: true }) : esc(testo).replace(/\n/g, '<br>');
+  const doc = new DOMParser().parseFromString(`<div>${grezzo}</div>`, 'text/html');
+  doc.querySelectorAll('script,iframe,object,embed,style,link,meta,form').forEach(n => n.remove());
+  doc.querySelectorAll('*').forEach(n => {
+    for (const a of [...n.attributes]) {
+      if (/^on/i.test(a.name) || (/^(href|src|xlink:href)$/i.test(a.name) && /^\s*(javascript|data):/i.test(a.value) && !(a.name === 'src' && /^data:image\//i.test(a.value)))) n.removeAttribute(a.name);
+    }
+    if (n.tagName === 'A') { n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener noreferrer'); }
+  });
+  return doc.body.firstChild.innerHTML;
+}
 let _lista = [];
 let _query = '';
 
@@ -32,7 +45,7 @@ export async function renderProcedure() {
         <div class="pr-card-testa"><strong>${esc(p.titolo)}</strong>
           <span class="pr-ai ${p.aiVisibile ? 'on' : ''}" title="${p.aiVisibile ? 'L\'AI può leggerla' : 'Non visibile all\'AI'}">${p.aiVisibile ? '🤖 visibile all\'AI' : '🔒 solo tua'}</span></div>
         ${(p.tag || []).length ? `<div class="pr-tag">${p.tag.map(t => `<span class="pr-chip">${esc(t)}</span>`).join('')}</div>` : ''}
-        <div class="pr-anteprima">${esc((p.testo || '').slice(0, 220))}${(p.testo || '').length > 220 ? '…' : ''}</div></article>`).join('')
+        <div class="pr-anteprima pr-md">${mdSicuro((p.testo || '').slice(0, 600))}</div></article>`).join('')
       : `<div class="pr-vuoto">${_lista.length ? 'Nessuna procedura corrisponde alla ricerca.' : 'Non hai ancora scritto nessuna procedura. Premi “Nuova procedura” per iniziare.'}</div>`}
   </div>`;
   box.querySelector('#pr-nuova').addEventListener('click', () => apriEditor(null));
@@ -46,8 +59,10 @@ function apriEditor(id) {
   ov.innerHTML = `<div class="rac-modale" role="dialog" aria-modal="true" style="max-width:760px">
     <div class="rac-m-testa"><input class="rac-m-titolo" id="pr-t" value="${esc(p?.titolo || '')}" placeholder="Titolo (es. Come gestire un reso)" aria-label="Titolo"><button type="button" class="btn btn-ghost" data-x aria-label="Chiudi">✕</button></div>
     <div class="rac-m-corpo">
-      <label class="rac-f-nome">Procedura (cosa fare, passo per passo)</label>
-      <textarea class="form-input tk-desc" id="pr-testo" rows="14" placeholder="1. Controlla il numero d'ordine…&#10;2. …">${esc(p?.testo || '')}</textarea>
+      <div class="pr-schede" role="tablist"><button type="button" class="pr-scheda attiva" data-sc="scrivi" role="tab">✏️ Scrivi</button><button type="button" class="pr-scheda" data-sc="vedi" role="tab">👁️ Anteprima</button>
+        <span class="pr-aiuto" title="Markdown: # Titolo, ## Sottotitolo, **grassetto**, *corsivo*, - elenco, 1. elenco numerato, - [ ] lista di controllo, [testo](indirizzo), > citazione, \`codice\`">Markdown ❔</span></div>
+      <textarea class="form-input tk-desc" id="pr-testo" rows="14" placeholder="## Come gestire un reso&#10;1. Controlla il numero d'ordine&#10;2. Chiedi le foto&#10;- [ ] Rimborso fatto">${esc(p?.testo || '')}</textarea>
+      <div class="pr-md pr-vedi" id="pr-vedi" hidden></div>
       <label class="rac-f-nome" style="margin-top:12px">Parole chiave (separate da virgola: servono all'AI per capire quando usarla)</label>
       <input class="form-input" id="pr-tag" value="${esc((p?.tag || []).join(', '))}" placeholder="reso, rimborso, reclamo">
       <label class="rac-f-check" style="margin-top:12px"><input type="checkbox" id="pr-ai" ${!p || p.aiVisibile ? 'checked' : ''}> 🤖 Visibile all'assistente AI</label>
@@ -59,6 +74,13 @@ function apriEditor(id) {
   ov.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', chiudi));
   ov.addEventListener('mousedown', e => { if (e.target === ov) chiudi(); });
   ov.querySelector('#pr-t').focus();
+  ov.querySelectorAll('.pr-scheda').forEach(b => b.addEventListener('click', () => {
+    const vedi = b.dataset.sc === 'vedi';
+    ov.querySelectorAll('.pr-scheda').forEach(x => x.classList.toggle('attiva', x === b));
+    const ta = ov.querySelector('#pr-testo'), pv = ov.querySelector('#pr-vedi');
+    if (vedi) pv.innerHTML = mdSicuro(ta.value) || '<em>Niente da mostrare.</em>';
+    ta.hidden = vedi; pv.hidden = !vedi;
+  }));
   ov.querySelector('#pr-salva').addEventListener('click', async () => {
     const titolo = ov.querySelector('#pr-t').value.trim();
     if (!titolo) { ov.querySelector('#pr-t').focus(); return; }

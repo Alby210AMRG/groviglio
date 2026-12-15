@@ -1,5 +1,5 @@
 {
-  "version": "0.046",
+  "version": "0.047",
   "date": "2026-12-15",
-  "changelog": "Groq gratis (limite 8000 token al minuto): l'AI ora riduce da sola il contesto (procedure, appunti, calendario, ticket) e, se il provider dice \"richiesta troppo grande\", riprova con la metà."
+  "changelog": "Tic: l'assistente AI come bolla con il logo di Groviglio (trascinabile, mini chat che sa che ticket/task stai guardando). Nuovo gruppo Tools con Procedure; le procedure ora si scrivono in Markdown con anteprima."
 }

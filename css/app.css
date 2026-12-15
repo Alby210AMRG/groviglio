@@ -3664,3 +3664,42 @@ body {
 .pr-tag { margin: 6px 0 0; display: flex; gap: 6px; flex-wrap: wrap; } .pr-chip { font-size: .72rem; padding: 1px 8px; border-radius: 9px; background: rgba(127,127,127,.16); }
 .pr-anteprima { margin-top: 6px; color: var(--text-muted); font-size: .86rem; white-space: pre-wrap; }
 .pr-vuoto { padding: 40px 10px; text-align: center; color: var(--text-muted); }
+
+/* ─── 0.047: Tic (assistente flottante) ─────────────────────── */
+.tic-fab { position: fixed; z-index: 9000; right: 18px; bottom: 18px; width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 2px solid var(--accent-orange, #F5B923);
+  background: var(--surface); box-shadow: 0 6px 18px rgba(0,0,0,.35); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .15s ease, box-shadow .15s ease; }
+.tic-fab[hidden] { display: none; }
+.tic-fab:hover { transform: scale(1.06); } .tic-fab.tic-trascina { cursor: grabbing; transform: scale(1.12); box-shadow: 0 10px 26px rgba(0,0,0,.45); transition: none; }
+.tic-fab.tic-attivo { box-shadow: 0 0 0 4px rgba(245,185,35,.35), 0 6px 18px rgba(0,0,0,.35); }
+.tic-fab .tic-img { width: 100%; height: 100%; border-radius: 50%; object-fit: contain; padding: 4px; pointer-events: none; }
+.tic-fab:focus-visible { outline: 3px solid var(--accent-orange, #F5B923); outline-offset: 3px; }
+.tic-panel { position: fixed; z-index: 9001; display: none; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 16px 48px rgba(0,0,0,.45); overflow: hidden; }
+.tic-panel.tic-aperto { display: flex; animation: ticEntra .16s ease-out; }
+@keyframes ticEntra { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+.tic-panel.tic-mobile { left: 8px; right: 8px; bottom: 150px; top: 56px; width: auto; height: auto; }
+.tic-testa { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2, rgba(127,127,127,.08)); }
+.tic-av { width: 34px; height: 34px; border-radius: 50%; object-fit: contain; }
+.tic-nome { flex: 1; display: flex; flex-direction: column; line-height: 1.15; } .tic-nome small { color: var(--text-muted); font-size: .72rem; }
+.tic-btn { border: 0; background: transparent; color: var(--text-primary); font-size: 1rem; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; } .tic-btn:hover { background: rgba(127,127,127,.18); }
+.tic-msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tic-m { max-width: 92%; padding: 9px 12px; border-radius: 14px; font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; }
+.tic-utente { align-self: flex-end; background: var(--accent-orange, #F5B923); color: var(--on-accent, #171A21); border-bottom-right-radius: 4px; white-space: pre-wrap; }
+.tic-ai { align-self: flex-start; background: var(--surface-2, rgba(127,127,127,.12)); border-bottom-left-radius: 4px; }
+.tic-ai p { margin: 0 0 6px; } .tic-ai p:last-of-type { margin-bottom: 0; } .tic-ai ul, .tic-ai ol { margin: 4px 0; padding-left: 20px; } .tic-ai pre { overflow-x: auto; }
+.tic-copia { display: block; margin-top: 6px; border: 0; background: transparent; color: var(--text-muted); font-size: .72rem; cursor: pointer; padding: 0; }
+.tic-ctx { padding: 6px 12px; font-size: .78rem; border-top: 1px solid var(--border); background: rgba(245,185,35,.1); } .tic-ctx label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.tic-rapide { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px 12px 0; } .tic-rapide:empty { display: none; }
+.tic-chip { border: 1px solid var(--border); background: transparent; color: var(--text-primary); border-radius: 14px; padding: 4px 10px; font-size: .76rem; cursor: pointer; } .tic-chip:hover { border-color: var(--accent-orange, #F5B923); }
+.tic-in { display: flex; gap: 8px; padding: 10px 12px 12px; align-items: flex-end; }
+.tic-in textarea { flex: 1; resize: none; max-height: 110px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg, var(--surface)); color: var(--text-primary); font: inherit; font-size: .9rem; }
+.tic-invia { width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--accent-orange, #F5B923); color: var(--on-accent, #171A21); font-size: 1rem; cursor: pointer; flex-shrink: 0; } .tic-invia:disabled { opacity: .5; cursor: wait; }
+@media (prefers-reduced-motion: reduce) { .tic-fab, .tic-panel.tic-aperto { transition: none; animation: none; } }
+/* Procedure in Markdown */
+.pr-schede { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.pr-scheda { border: 1px solid var(--border); background: transparent; color: var(--text-primary); border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: .85rem; }
+.pr-scheda.attiva { background: var(--accent-orange, #F5B923); color: var(--on-accent, #171A21); border-color: transparent; font-weight: 700; }
+.pr-aiuto { margin-left: auto; font-size: .78rem; color: var(--text-muted); cursor: help; }
+.pr-md { line-height: 1.5; font-size: .9rem; overflow-wrap: anywhere; } .pr-md h1, .pr-md h2, .pr-md h3 { margin: 10px 0 6px; font-size: 1.02rem; } .pr-md p { margin: 0 0 8px; } .pr-md ul, .pr-md ol { margin: 4px 0 8px; padding-left: 22px; }
+.pr-md code { background: rgba(127,127,127,.18); padding: 1px 5px; border-radius: 4px; } .pr-md blockquote { margin: 6px 0; padding: 2px 12px; border-left: 3px solid var(--accent-orange, #F5B923); color: var(--text-muted); }
+.pr-vedi { min-height: 220px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; max-height: 55vh; overflow: auto; } .pr-vedi[hidden] { display: none; }
+.pr-anteprima.pr-md { max-height: 7.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); white-space: normal; }

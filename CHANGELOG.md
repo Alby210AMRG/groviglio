@@ -5,6 +5,13 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.047
+- **Tic**: l'assistente AI è ora una bolla con il logo di Groviglio (quello stagionale) in basso a destra, sopra qualsiasi pagina. Un tocco apre una mini chat; la chat è la stessa di prima (stessi provider e stesso storico). Se hai aperto un **ticket o un task**, Tic risponde su quello (e lo dice: "Sto guardando…", con una spunta per escluderlo). Si **trascina** dove vuoi (la posizione resta su questo dispositivo), **doppio clic** per rimetterlo al suo posto, e si nasconde da Impostazioni › Aspetto › "Mostra Tic". Il pulsante AI della barra mobile apre Tic. La voce "Chat AI" è uscita dal menu: la chat a schermo intero si apre dal pulsante ⤢ di Tic.
+- **Tools**: nuovo gruppo del menu, sotto "Appunti e progetti", con **Procedure**.
+- **Procedure in Markdown**: titoli, elenchi, grassetto, liste di controllo, link e citazioni; nella finestra di modifica ci sono le schede ✏️ Scrivi e 👁️ Anteprima, e nell'elenco le procedure si vedono formattate. All'AI arriva il Markdown puro.
+
+---
+
 ## 0.046
 - **AI con Groq (piano gratuito)**: Groq ammette solo 8000 token al minuto in totale e la richiesta ne superava 8900 ("Request too large"). Ora, con Groq, il contesto inviato è limitato (procedure, appunti, calendario e ticket, in quest'ordine di priorità; lo storico della chat a 4 messaggi; risposta fino a 1200 token). Se un provider risponde ancora "richiesta troppo grande", l'app riprova una volta con un contesto dimezzato. Gli altri provider non cambiano.
 

@@ -45,6 +45,7 @@ export async function initUI() {
   await applicaTema();
   import('./preferiti.js').then(p => p.initPreferiti());
   import('./novita.js').then(n => n.aggiornaPallino());
+  import('./tic.js').then(t => t.initTic());
   import('./calendario.js').then(c => c.avviaBadgeOggi());
   import('./db.js').then(m => m.pulisciBozze());       // bozze di ticket rimaste da una chiusura improvvisa
   (await import('./logo.js')).applicaLogo();
@@ -165,7 +166,7 @@ export async function navigaA(vista) {
     grafo:        'Mappa collegamenti',
     albero:       'Struttura ad albero',
     tabella:      'Tabella elementi',
-    chat:         'Assistente AI',
+    chat:         'Tic · assistente AI',
     impostazioni: 'Impostazioni',
   };
   const topbarTitle = document.querySelector('.topbar-title');
@@ -1774,6 +1775,7 @@ async function renderImpostazioni() {
   const registroGiorni = await getImpostazione('registroGiorni', 90);
   const aiTicketGiorni = await getImpostazione('aiTicketGiorni', 30);
   const logoModo = await getImpostazione('logoModo', 'auto');
+  const ticVisibileOra = (await import('./tic.js')).ticVisibile();
   const { STAGIONI: stagioniLogo } = await import('./logo.js');
   const temaSalvato   = await getImpostazione('tema', 'dark');
   const tema          = temaSalvato === 'light' ? 'light' : 'dark';   // dracula e altri vecchi temi -> scuro
@@ -1805,6 +1807,15 @@ async function renderImpostazioni() {
               ${stagioniLogo.map(s => `<option value="${s.id}" ${logoModo === s.id ? 'selected' : ''}>Sempre ${s.nome} ${s.icona}</option>`).join('')}
             </select>
           </div>
+        </div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">💬</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Mostra Tic</div>
+            <div class="settings-item-desc">La bolla con il logo di Groviglio in basso a destra: premila per chiedere qualcosa all'assistente, trascinala dove vuoi (doppio clic: torna al suo posto). Vale solo su questo dispositivo.</div>
+          </div>
+          <div class="settings-item-ctrl"><label class="switch"><input type="checkbox" id="chk-tic" ${ticVisibileOra ? 'checked' : ''}><span class="switch-slider"></span></label></div>
         </div>
 
         <div class="settings-item">
@@ -2357,6 +2368,7 @@ function setupImpostazioniListeners() {
   }
 
   // Logo stagionale
+  document.getElementById('chk-tic')?.addEventListener('change', async e => { (await import('./tic.js')).mostraTic(e.target.checked); });
   document.getElementById('sel-logo')?.addEventListener('change', async e => {
     await (await import('./logo.js')).setLogoModo(e.target.value);
     mostraToast('Logo aggiornato', 'info');
