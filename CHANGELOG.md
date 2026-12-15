@@ -5,6 +5,11 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.046
+- **AI con Groq (piano gratuito)**: Groq ammette solo 8000 token al minuto in totale e la richiesta ne superava 8900 ("Request too large"). Ora, con Groq, il contesto inviato è limitato (procedure, appunti, calendario e ticket, in quest'ordine di priorità; lo storico della chat a 4 messaggi; risposta fino a 1200 token). Se un provider risponde ancora "richiesta troppo grande", l'app riprova una volta con un contesto dimezzato. Gli altri provider non cambiano.
+
+---
+
 ## 0.045
 - **Procedure**: nuova voce di menu dove scrivi le istruzioni (titolo, testo, parole chiave). Ogni procedura ha la spunta "visibile all'AI": l'assistente legge quelle spuntate (fino a circa 7000 caratteri, prima le più pertinenti alla domanda). Entrano nel backup e si sincronizzano con Firebase.
 - **Ticket doppi**: premendo "Crea ticket" (o rinominando un ticket) l'app cerca lo stesso nome in Live (aperti e completati), Storico e Cestino e avvisa, con le scelte "Apri quello esistente", "Crea comunque" o "Annulla".

@@ -120,25 +120,60 @@ async function inviaMessaggio() {
 }
 
 /* ─── Chiamata AI (router provider) ──────────────────────── */
-async function chiamaAI(testo) {
-  let contescoTxt = buildContesto();
+/* Budget di contesto per provider (0.046). Groq gratis ammette 8000 token al minuto IN TOTALE (domanda + contesto + risposta richiesta):
+   con tutto il contesto (ticket, calendario, procedure) si sforava. Gli altri provider non hanno questo limite stretto. */
+const BUDGET = {
+  groq: { contestoChar: 9000, storicoN: 4, msgChar: 800, maxToken: 1200 },
+};
+const BUDGET_DEFAULT = { contestoChar: Infinity, storicoN: 10, msgChar: Infinity, maxToken: 4096 };
+
+/** Taglia a una riga intera e segnala il taglio */
+function tronca(txt, max) {
+  if (!txt || txt.length <= max) return txt;
+  const t = txt.slice(0, Math.max(0, max)); const i = t.lastIndexOf('\n');
+  return (i > max * 0.5 ? t.slice(0, i) : t) + '\n(…elenco abbreviato per il limite del provider)';
+}
+
+async function chiamaAI(testo, scala = 1) {
+  const bud = { ...(BUDGET[_provider] || BUDGET_DEFAULT) };
+  if (scala < 1) { bud.contestoChar = Math.floor((Number.isFinite(bud.contestoChar) ? bud.contestoChar : 24000) * scala); bud.storicoN = Math.max(1, Math.floor(bud.storicoN * scala)); bud.msgChar = Math.floor((Number.isFinite(bud.msgChar) ? bud.msgChar : 2000) * scala); bud.maxToken = Math.max(500, Math.floor(bud.maxToken * scala)); }
+  // Sezioni in ordine di priorità: procedure scelte dall'utente, appunti/progetti, calendario, ticket
+  const sezioni = [];
+  const base = buildContesto();
+  let proc = '', cal = '', tk = '';
   if (_usaAppunti) {                                   // il calendario (compleanni, eventi, scadenze) fa parte dei dati dell'utente
-    try { const cal = await (await import('./calendario.js')).testoCalendario(); if (cal) contescoTxt += `\n\n${cal}`; } catch (_) { /* senza calendario si risponde lo stesso */ }
-    try { const pr = await (await import('./procedure.js')).testoProcedureAI(testo); if (pr) contescoTxt += `\n\n${pr}`; } catch (e) { log('AI: procedure non disponibili: ' + e.message, 'errore'); }
-    try { const tk = await testoTicketAI(); if (tk) contescoTxt += `\n\n${tk}`; } catch (e) { log('AI: elenco ticket non disponibile: ' + e.message, 'errore'); }
+    try { proc = await (await import('./procedure.js')).testoProcedureAI(testo); } catch (e) { log('AI: procedure non disponibili: ' + e.message, 'errore'); }
+    try { cal = await (await import('./calendario.js')).testoCalendario(); } catch (_) { /* senza calendario si risponde lo stesso */ }
+    try { tk = await testoTicketAI(); } catch (e) { log('AI: elenco ticket non disponibile: ' + e.message, 'errore'); }
   }
+  let resto = bud.contestoChar; let tagliato = false;
+  for (const t of [proc, base, cal, tk]) {
+    if (!t) continue;
+    const x = Number.isFinite(resto) ? tronca(t, resto) : t;
+    if (x.length < t.length) tagliato = true;
+    sezioni.push(x); if (Number.isFinite(resto)) resto = Math.max(0, resto - x.length - 2);
+  }
+  if (tagliato) log(`AI [${_provider}]: contesto ridotto a ${bud.contestoChar} caratteri per il limite del provider`, 'sistema');
   const storico = await getStoricoChatSessione(_sessione);
-  // Ultimi 10 messaggi per non sforare il contesto
-  const messaggiRecenti = storico.slice(-10).map(m => ({
+  const messaggiRecenti = storico.slice(-bud.storicoN).map(m => ({
     role: m.role,
-    content: m.content,
+    content: Number.isFinite(bud.msgChar) && m.content.length > bud.msgChar ? m.content.slice(0, bud.msgChar) + '…' : m.content,
   }));
 
-  return chiamaProvider(_provider, {
-    system:   buildSystemPrompt(contescoTxt),
-    messaggi: [...messaggiRecenti, { role: 'user', content: testo }],
-    maxToken: 4096,
-  });
+  try {
+    return await chiamaProvider(_provider, {
+      system:   buildSystemPrompt(sezioni.join('\n\n')),
+      messaggi: [...messaggiRecenti, { role: 'user', content: testo }],
+      maxToken: bud.maxToken,
+    });
+  } catch (e) {
+    // Richiesta troppo grande per il provider (limite di token/minuto o di contesto): riprovo una volta con la metà
+    if (scala === 1 && /request too large|tokens per minute|\bTPM\b|too many tokens|context.{0,20}(length|window)|maximum context/i.test(e.message || '')) {
+      log(`AI [${_provider}]: richiesta troppo grande, riprovo con un contesto dimezzato`, 'sistema');
+      return chiamaAI(testo, 0.5);
+    }
+    throw e;
+  }
 }
 
 /* ─── System prompt contestuale ──────────────────────────── */
