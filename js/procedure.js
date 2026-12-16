@@ -104,6 +104,8 @@ function apriEditor(id) {
       <label class="rac-f-nome" style="margin-top:12px">Parole chiave (separate da virgola: servono all'AI per capire quando usarla)</label>
       <input class="form-input" id="pr-tag" value="${esc((p?.tag || []).join(', '))}" placeholder="reso, rimborso, reclamo">
       <label class="rac-f-check" style="margin-top:12px"><input type="checkbox" id="pr-ai" ${!p || p.aiVisibile ? 'checked' : ''}> 🤖 Visibile all'assistente AI</label>
+      <label class="rac-f-nome" style="margin-top:12px">📁 Progetti e macroprogetti a cui serve</label>
+      <div class="pr-progetti" id="pr-progetti"></div>
     </div>
     <div class="rac-m-piede">${p ? '<button type="button" class="btn btn-danger" id="pr-del">🗑️ Elimina</button>' : ''}<span style="flex:1"></span>
       <button type="button" class="btn btn-secondary" data-x>Annulla</button><button type="button" class="btn btn-primary" id="pr-salva">Salva</button></div></div>`;
@@ -122,12 +124,26 @@ function apriEditor(id) {
   }));
   // Una procedura già salvata si apre in anteprima (formattata); “Scrivi” per modificarla
   if (p) ov.querySelector('.pr-scheda[data-sc="vedi"]').click();
+  // Progetti collegati (nel Cervello la procedura si unisce ai suoi progetti)
+  let progetti = [...(p?.progetti || [])];
+  (async () => {
+    const tutti = (await (await import('./db.js')).getElementiTutti()).filter(e => (e.tipo === 'macroprogetto' || e.tipo === 'progetto') && !e.raccoltaId)
+      .sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'macroprogetto' ? -1 : 1) || String(a.titolo).localeCompare(String(b.titolo), 'it'));
+    const per = new Map(tutti.map(e => [e.id, e])); const box = ov.querySelector('#pr-progetti');
+    const disegna = () => {
+      box.innerHTML = `${progetti.map(i => per.get(i)).filter(Boolean).map(e => `<span class="col-chip"><span>${e.tipo === 'macroprogetto' ? '🏛️' : '📁'} ${esc(e.titolo)}</span><button type="button" class="col-x" data-i="${esc(e.id)}" title="Scollega">✕</button></span>`).join('')}
+        <select class="form-select" id="pr-prog-add"><option value="">＋ Collega a un progetto…</option>${tutti.filter(e => !progetti.includes(e.id)).map(e => `<option value="${esc(e.id)}">${e.tipo === 'macroprogetto' ? '🏛️' : '📁'} ${esc(e.titolo)}</option>`).join('')}</select>`;
+      box.querySelectorAll('.col-x').forEach(b => b.onclick = () => { progetti = progetti.filter(i => i !== b.dataset.i); disegna(); });
+      box.querySelector('#pr-prog-add').onchange = e => { if (e.target.value) { progetti.push(e.target.value); disegna(); } };
+    };
+    disegna();
+  })();
   ov.querySelector('#pr-salva').addEventListener('click', async () => {
     const titolo = ov.querySelector('#pr-t').value.trim();
     if (!titolo) { ov.querySelector('#pr-t').focus(); return; }
     const voce = { id: p?.id || crypto.randomUUID(), titolo, testo: ov.querySelector('#pr-testo').value,
       tag: ov.querySelector('#pr-tag').value.split(',').map(s => s.trim()).filter(Boolean),
-      aiVisibile: ov.querySelector('#pr-ai').checked, updatedAt: new Date().toISOString() };
+      aiVisibile: ov.querySelector('#pr-ai').checked, progetti, updatedAt: new Date().toISOString() };
     _lista = p ? _lista.map(x => x.id === p.id ? voce : x) : [..._lista, voce];
     await salva(); chiudi(); renderProcedure();
   });

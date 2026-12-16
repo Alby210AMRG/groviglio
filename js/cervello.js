@@ -8,7 +8,8 @@
    - Sola lettura: la vista non modifica nessun dato.
    La libreria 3D (three.js, licenza MIT) è inclusa nell'app (js/vendor): funziona anche offline.
    ============================================================ */
-import { getElementiTutti, getImpostazione } from './db.js';
+import { getImpostazione } from './db.js';
+import { elementiGerarchia, leggiMostra, impostaMostra } from './gerarchia.js';
 import { codiceBreve, apriRisultato } from './apri.js';
 import { mdSicuro } from './procedure.js';
 
@@ -128,11 +129,11 @@ const SEG = 10;
 
 /* ─── Dati: neuroni e sinapsi ─── */
 async function caricaDati() {
-  const tutti = (await getElementiTutti()).filter(e => e.tipo !== 'evento');
+  const tutti = await elementiGerarchia();                       // i ticket hanno già il progetto (proprio o della raccolta)
   const procedure = ((await getImpostazione('procedure', [])) || []);
   const neuroni = [];
   for (const e of tutti) {
-    const tipo = e.raccoltaId ? 'ticket' : (TIPI[e.tipo] ? e.tipo : 'nota');
+    const tipo = e.tipo === 'ticket' ? 'ticket' : (TIPI[e.tipo] ? e.tipo : 'nota');
     neuroni.push({ id: e.id, tipo, titolo: e.titolo || 'Senza titolo', el: e, chiuso: !!e.completato, codice: codiceBreve(e.id) });
   }
   for (const p of (Array.isArray(procedure) ? procedure : [])) neuroni.push({ id: p.id, tipo: 'procedura', titolo: p.titolo || 'Procedura', p, chiuso: false, codice: codiceBreve(p.id) });
@@ -144,11 +145,24 @@ async function caricaDati() {
   };
   for (const e of tutti) {
     for (const c of (e.collegamenti || [])) aggiungi(e.id, c, 'link');
-    if (e.parentId) aggiungi(e.id, e.parentId, 'gerarchia');
+    if (e.parentId) aggiungi(e.id, e.parentId, e.tipo === 'ticket' ? 'ticket-figlio' : 'gerarchia');
   }
+  for (const p of (Array.isArray(procedure) ? procedure : [])) for (const pr of (p.progetti || [])) aggiungi(p.id, pr, 'gerarchia');   // procedure ↔ progetti
   const grado = new Array(neuroni.length).fill(0);
   for (const s of sinapsi) { grado[s.a]++; grado[s.b]++; }
   neuroni.forEach((n, i) => { n.grado = grado[i]; n.pos = posizioneNeurone(n.id, n.tipo); });
+  // Ogni neurone con un progetto sta vicino a lui: i ticket di “Porrini” formano un grappolo attorno al macroprogetto “Porrini”
+  const padre = new Map();
+  for (const s of sinapsi) if (s.tipo !== 'link') { const A = neuroni[s.a], B = neuroni[s.b]; const rango = n => (n.tipo === 'macroprogetto' ? 0 : n.tipo === 'progetto' ? 1 : 2);
+    const [p, f] = rango(A) < rango(B) ? [s.a, s.b] : (rango(A) > rango(B) ? [s.b, s.a] : [null, null]); if (p != null && !padre.has(f)) padre.set(f, p); }
+  const profondita = i => { let d = 0, c = i; while (padre.has(c) && d < 8) { c = padre.get(c); d++; } return d; };
+  [...padre.keys()].sort((a, b) => profondita(a) - profondita(b)).forEach(f => {
+    const P = neuroni[padre.get(f)]; const N = neuroni[f]; const r = rng('f' + N.id); const sp = N.tipo === 'ticket' ? 0.15 : 0.11;
+    for (let k = 0; k < 30; k++) {
+      const q = [P.pos[0] + gauss(r) * sp, P.pos[1] + gauss(r) * sp * 0.8, P.pos[2] + gauss(r) * sp];
+      if (Math.abs(q[0]) > 0.04 && forma(q[0], q[1], q[2]) <= 0.97) { N.pos = q; break; }
+    }
+  });
   return { neuroni, sinapsi, perId };
 }
 
@@ -230,7 +244,8 @@ function coloraSinapsi() {
   const evid = new Set([...S.citati, ...(S.scelto >= 0 ? [S.scelto] : []), ...(S.hover >= 0 ? [S.hover] : [])]);
   sinapsi.forEach((s, k) => {
     const acceso = evid.has(s.a) || evid.has(s.b); const ca = new THREE.Color(TIPI[neuroni[s.a].tipo].col), cb = new THREE.Color(TIPI[neuroni[s.b].tipo].col);
-    const base = acceso ? 0.95 : (dim ? 0.07 : 0.28);
+    const nasc = S.nascosti.has(neuroni[s.a].tipo) || S.nascosti.has(neuroni[s.b].tipo);
+    const base = nasc ? 0 : acceso ? 0.95 : (dim ? 0.07 : (s.tipo === 'ticket-figlio' ? 0.08 : 0.28));
     for (let i = 0; i < SEG; i++) for (let v = 0; v < 2; v++) {
       const t = (i + v) / SEG, o = ((k * SEG + i) * 2 + v) * 3; const f = base * (acceso ? 1 : 1);
       c.array[o] = (ca.r * (1 - t) + cb.r * t) * f; c.array[o + 1] = (ca.g * (1 - t) + cb.g * t) * f; c.array[o + 2] = (ca.b * (1 - t) + cb.b * t) * f;
@@ -269,7 +284,7 @@ function evidenzia() {
   coloraSinapsi();
 }
 function applicaFiltri() {
-  const v = S.nodi.geometry.attributes.vis; S.dati.neuroni.forEach((n, i) => { v.array[i] = S.nascosti.has(n.tipo) ? 0 : 1; }); v.needsUpdate = true; aggiornaStat();
+  const v = S.nodi.geometry.attributes.vis; S.dati.neuroni.forEach((n, i) => { v.array[i] = S.nascosti.has(n.tipo) ? 0 : 1; }); v.needsUpdate = true; coloraSinapsi(); aggiornaStat();
 }
 
 /** Disegna il percorso luminoso che unisce i neuroni citati (in ordine) e vi fa correre degli impulsi */
@@ -433,7 +448,9 @@ export async function renderCervello() {
   if (!webglOk()) { box.querySelector('#cv-fallback').hidden = false; box.querySelector('#cv-canvas').hidden = true; box.querySelector('#cv-stat').textContent = 'WebGL non disponibile'; return; }
   try {
     if (!S || !S.box.isConnected || S.box !== box) { if (S) { cancelAnimationFrame(_rafId); S.renderer.dispose(); S = null; } await iniziaScena(box); legaControlli(box); }
-    S.dati = await caricaDati(); S.hover = S.scelto = -1; S.citati = new Set(); costruisciOggetti(); legenda(); adatta(); applicaFiltri();
+    S.dati = await caricaDati(); S.hover = S.scelto = -1; S.citati = new Set();
+    const mostra = await leggiMostra(); S.nascosti.delete('ticket'); S.nascosti.delete('task'); if (!mostra.ticket) S.nascosti.add('ticket'); if (!mostra.task) S.nascosti.add('task');
+    costruisciOggetti(); legenda(); adatta(); applicaFiltri();
     box.querySelector('#cv-card').hidden = true;
     if (!_rafId) _rafId = requestAnimationFrame(fotogramma);
   } catch (e) {
@@ -445,7 +462,10 @@ export async function renderCervello() {
 function legenda() {
   const leg = S.box.querySelector('#cv-leg'); const conta = {}; S.dati.neuroni.forEach(n => { conta[n.tipo] = (conta[n.tipo] || 0) + 1; });
   leg.innerHTML = Object.entries(TIPI).filter(([k]) => conta[k]).map(([k, T]) => `<button type="button" class="cv-chip ${S.nascosti.has(k) ? 'spento' : ''}" data-t="${k}" title="Mostra o nascondi: ${T.et}"><span class="cv-pallino" style="background:${T.col}"></span>${T.et} <b>${conta[k]}</b></button>`).join('');
-  leg.querySelectorAll('.cv-chip').forEach(b => b.addEventListener('click', () => { const k = b.dataset.t; S.nascosti.has(k) ? S.nascosti.delete(k) : S.nascosti.add(k); b.classList.toggle('spento'); applicaFiltri(); }));
+  leg.querySelectorAll('.cv-chip').forEach(b => b.addEventListener('click', async () => {
+    const k = b.dataset.t; S.nascosti.has(k) ? S.nascosti.delete(k) : S.nascosti.add(k); b.classList.toggle('spento'); applicaFiltri();
+    if (k === 'ticket' || k === 'task') await impostaMostra({ [k]: !S.nascosti.has(k) });     // vale anche per Mappa, Albero e Tabella
+  }));
 }
 
 function legaControlli(box) {

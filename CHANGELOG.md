@@ -5,6 +5,12 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.049
+- Ticket, task e procedure fanno parte di Macroprogetti e Progetti: campo «📁 Progetto» nel dettaglio di ticket e task, progetti collegati nell'editor delle procedure.
+- Impostazioni → «Raccolte e progetti»: collega una raccolta (es. Porrini) a un macroprogetto (es. Porrini Moda e Casa); tutti i suoi ticket, anche i futuri, ne fanno parte senza modificarli uno a uno.
+- Spunte «🎫 Ticket / ✅ Task» in Cervello, Mappa, Albero, Tabella e Impostazioni: un'unica scelta condivisa.
+- Cervello: ticket e task si raggruppano attorno al loro progetto; le procedure si uniscono ai loro progetti; filtrando un tipo spariscono anche i suoi collegamenti.
+
 ## 0.048
 - **Cervello**: nuova vista 3D stile Jarvis (menu, sotto “Mappa collegamenti”). Ogni elemento è un neurone, ogni collegamento una sinapsi con impulsi di luce. Ci sono appunti, idee, progetti, task, procedure e tutti i ticket (quelli chiusi più tenui). Si ruota e si ingrandisce con dito o mouse; un tocco su un neurone mostra la scheda con “Apri”. Funziona anche offline (la libreria 3D è inclusa nell'app).
 - **Cervello · domande**: la barra in basso invia la domanda a Tic; la risposta compare in un pannello e i neuroni citati si illuminano, uniti da un percorso luminoso. La vista non modifica nessun dato.

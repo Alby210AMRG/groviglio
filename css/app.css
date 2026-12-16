@@ -3781,3 +3781,16 @@ a.gv-btn.gv-morto::after { content: '✕'; }
 /* Sul telefono la bolla di Tic coprirebbe la barra di domanda: nel Cervello si usa quella (è lo stesso Tic) */
 @media (max-width: 768px) { body:has(#view-cervello.active) .tic-fab { display: none; } }
 @media (max-width: 768px) { .cv-sx { max-width: calc(100% - 170px); } .cv-sotto { line-height: 1.35; } }
+
+/* ===== 0.049 – spunte Ticket/Task, progetto nel dettaglio, raccolte↔progetti ===== */
+.mostra-bar{ display:inline-flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:.8rem; padding:4px 0; }
+.mostra-t{ color:var(--text-muted); font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; }
+.mostra-chk{ display:inline-flex; align-items:center; gap:5px; cursor:pointer; }
+#grafo-mostra, #tree-container > .mostra-bar{ display:flex; margin:0 0 8px; }
+.col-prog{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 10px; }
+.col-prog select{ flex:1; min-width:180px; max-width:420px; }
+.pr-progetti{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.pr-progetti select{ max-width:260px; }
+.gr-riga{ padding:10px 0; border-bottom:1px solid var(--border, rgba(128,128,128,.25)); }
+.gr-nome{ margin-bottom:6px; }
+.gr-sel{ width:100%; }

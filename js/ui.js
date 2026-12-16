@@ -23,6 +23,7 @@ import './apri.js';          // bottoni che aprono gli elementi citati da Tic
 import { spazioAttivo, isAdmin, puoEliminare } from './sync.js';
 import { impostaSpazio } from './db.js';
 import { apritori, montaCollegamenti, iconaDi, tipoDi } from './collegamenti.js';
+import { elementiGerarchia, filtraMostra, leggiMostra, impostaMostra, disegnaSpunte, apriRaccolteProgetti } from './gerarchia.js';
 import { registraApertura } from './sync.js';
 import { montaCronologia } from './cronologia.js';
 import { comprimiImmagine, risparmio } from './immagini.js';
@@ -59,7 +60,7 @@ export async function initUI() {
 
   // Init tree e table view
   initTreeView({
-    apriElemento: apriDettaglio,
+    apriElemento: id => apriQualsiasiElemento(id),
     apriModalModifica,
     eliminaElemento: async (id) => {
       const el = stato.elementi.find(e => e.id === id);
@@ -76,7 +77,7 @@ export async function initUI() {
   } });
   initRaccolte({ onChiudi: () => renderDashboard() });
   initTableView({
-    apriElemento: apriDettaglio,
+    apriElemento: id => apriQualsiasiElemento(id),
     apriModalModifica,
     eliminaElemento: async (id) => {
       const el = stato.elementi.find(e => e.id === id);
@@ -462,14 +463,19 @@ export function setupFiltri() {
 ═══════════════════════════════════════════════════════════ */
 async function renderGrafo() {
   stato.elementi = await getElementi();
+  const vg = document.getElementById('view-grafo');
+  if (vg && !document.getElementById('grafo-mostra')) { const b = document.createElement('div'); b.id = 'grafo-mostra'; vg.prepend(b); }
+  disegnaSpunte(document.getElementById('grafo-mostra'), renderGrafo);
   initGrafo(await elementiPerMappa(), apriQualsiasiElemento);
 }
 /* Nella mappa i ticket compaiono solo se sono collegati a qualcosa (altrimenti sarebbero centinaia di puntini isolati) */
 async function elementiPerMappa() {
-  const tutti = (await getElementiTutti()).filter(e => e.tipo !== 'evento');
+  const tutti = filtraMostra(await elementiGerarchia(), await leggiMostra());
   const collegati = new Set();
-  for (const e of tutti) for (const c of (e.collegamenti || [])) { collegati.add(e.id); collegati.add(c); }
-  return tutti.filter(e => !e.raccoltaId || collegati.has(e.id)).map(e => e.raccoltaId ? { ...e, tipo: 'ticket', parentId: null } : e);
+  for (const e of tutti) { if (e.tipo === 'ticket' && e.parentId) collegati.add(e.id); for (const c of (e.collegamenti || [])) { collegati.add(e.id); collegati.add(c); } }
+  const ids = new Set(tutti.map(e => e.id));
+  // i ticket compaiono se hanno un progetto o dei collegamenti (altrimenti sarebbero centinaia di puntini isolati); la gerarchia dei ticket è già in parentId
+  return tutti.filter(e => e.tipo !== 'ticket' || collegati.has(e.id)).map(e => ({ ...e, collegamenti: (e.collegamenti || []).filter(c => ids.has(c)) }));
 }
 const apriQualsiasiElemento = id => { const e = stato.elementi.find(x => x.id === id); if (e) apriDettaglio(id); else apritori.ticket?.(id); };
 apritori.elemento = id => apriDettaglio(id);
@@ -2074,6 +2080,24 @@ async function renderImpostazioni() {
         </div>
 
         <div class="settings-item">
+          <div class="settings-item-icon">🏛️</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Raccolte e progetti</div>
+            <div class="settings-item-desc">Collega ogni raccolta a un macroprogetto o progetto (es. “Porrini” → “Porrini Moda e Casa”): tutti i suoi ticket ne fanno parte</div>
+          </div>
+          <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-racc-prog">🏛️ Collega</button></div>
+        </div>
+
+        <div class="settings-item">
+          <div class="settings-item-icon">🎫</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Mostra nelle viste</div>
+            <div class="settings-item-desc">Cervello, Mappa, Albero e Tabella: scegli se vedere i ticket e/o i task (stessa scelta anche dentro ogni vista)</div>
+          </div>
+          <div class="settings-item-ctrl" id="set-mostra"></div>
+        </div>
+
+        <div class="settings-item">
           <div class="settings-item-icon">🔎</div>
           <div class="settings-item-info">
             <div class="settings-item-label">Link tracking per vettore</div>
@@ -2598,6 +2622,8 @@ function setupImpostazioniListeners() {
   });
   document.getElementById('btn-chiavi-esporta')?.addEventListener('click', async () => { (await import('./logger.js')).log('Esportazione chiavi API cifrate (nessun valore nel registro)', 'backup'); (await import('./cifratura.js')).esportaChiaviCifrate(); });
   document.getElementById('btn-chiavi-importa')?.addEventListener('click', async () => { (await import('./logger.js')).log('Importazione chiavi API cifrate', 'import'); (await import('./cifratura.js')).importaChiaviCifrate(); });
+  document.getElementById('btn-racc-prog')?.addEventListener('click', () => apriRaccolteProgetti());
+  disegnaSpunte(document.getElementById('set-mostra'));
   document.getElementById('btn-trk')?.addEventListener('click', async () => (await import('./raccolte.js')).apriLinkTracking());
   // Zona pericolosa: serve scrivere la parola e aspettare 10 secondi; poi si richiude da sola dopo 1 minuto
   document.getElementById('btn-pericolo-sblocca')?.addEventListener('click', (e) => {

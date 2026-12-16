@@ -3,7 +3,8 @@
    Vista ad Albero gerarchica
    ============================================================ */
 
-import { buildAlbero, aggiornaElemento } from './db.js';
+import { aggiornaElemento } from './db.js';
+import { alberoGerarchia, disegnaSpunte } from './gerarchia.js';
 import { getIcona } from './icons.js';
 import { log } from './logger.js';
 
@@ -12,6 +13,8 @@ const TIPO_COLORI = {
   idea:     'var(--type-idea)',
   progetto: 'var(--type-progetto)',
   task:     'var(--type-task)',
+  ticket:   'var(--type-ticket, #f59e0b)',
+  gruppo:   'var(--text-muted)',
 };
 
 let _callbacks = {};
@@ -24,7 +27,8 @@ export function initTreeView(callbacks) {
 export async function renderAlbero() {
   const container = document.getElementById('tree-container');
   if (!container) return;
-  const albero = await buildAlbero();
+  const albero = await alberoGerarchia();
+  const barra = document.createElement('div'); await disegnaSpunte(barra, renderAlbero);
 
   if (!albero.length) {
     container.innerHTML = `
@@ -33,10 +37,12 @@ export async function renderAlbero() {
         <div class="empty-state-title">Albero vuoto</div>
         <div class="empty-state-sub">Crea elementi e assegna loro un genitore per vederli qui.</div>
       </div>`;
+    container.prepend(barra);
     return;
   }
 
   container.innerHTML = '';
+  container.appendChild(barra);
   for (const nodo of albero) {
     container.appendChild(buildNodo(nodo, 0));
   }
@@ -48,7 +54,8 @@ function buildNodo(nodo, livello) {
   const isAperto = _aperto.has(nodo.id) || (livello === 0 && haFigli);
   if (isAperto && haFigli) _aperto.add(nodo.id);
 
-  const icona  = getIcona(nodo);
+  const sola = nodo.tipo === 'ticket' || nodo._gruppo;     // ticket e gruppi: solo lettura (si spostano dal dettaglio o dalla raccolta)
+  const icona  = nodo._gruppo ? '🎫' : getIcona(nodo.tipo === 'ticket' ? { ...nodo, raccoltaId: nodo.raccoltaId || 'x' } : nodo);
   const colore = TIPO_COLORI[nodo.tipo] || 'var(--accent-blue)';
 
   const el = document.createElement('div');
@@ -61,7 +68,7 @@ function buildNodo(nodo, livello) {
   }
 
   el.innerHTML = `
-    <div class="tree-row" data-id="${nodo.id}" draggable="true">
+    <div class="tree-row" data-id="${nodo.id}" ${sola ? '' : 'draggable="true"'}>
       <div class="tree-indent" style="display:flex">${indentHTML}</div>
       <button class="tree-toggle ${haFigli ? (isAperto ? 'open' : '') : 'leaf'}" type="button">▶</button>
       <div class="tree-icon">${icona}</div>
@@ -71,12 +78,11 @@ function buildNodo(nodo, livello) {
         ${haFigli ? `<span style="font-size:.6rem;color:var(--text-muted);margin-left:2px">(${nodo.figli.length})</span>` : ''}
       </div>
       <div class="tree-actions">
-        <button class="tree-action-btn" data-action="apri" title="Apri">👁️</button>
-        <button class="tree-action-btn" data-action="modifica" title="Modifica">✏️</button>
-        <button class="tree-action-btn" data-action="elimina" title="Elimina">🗑️</button>
+        ${nodo._gruppo ? '' : '<button class="tree-action-btn" data-action="apri" title="Apri">👁️</button>'}
+        ${sola ? '' : '<button class="tree-action-btn" data-action="modifica" title="Modifica">✏️</button><button class="tree-action-btn" data-action="elimina" title="Elimina">🗑️</button>'}
       </div>
     </div>
-    <div class="tree-drop-target" data-drop-parent="${nodo.id}"></div>
+    ${nodo.tipo === 'ticket' || nodo._gruppo ? '' : `<div class="tree-drop-target" data-drop-parent="${nodo.id}"></div>`}
     <div class="tree-children" style="display:${haFigli && isAperto ? '' : 'none'}"></div>`;
 
   const childrenDiv = el.querySelector('.tree-children');
@@ -110,6 +116,7 @@ function buildNodo(nodo, livello) {
 
   row.addEventListener('click', (e) => {
     if (e.target.closest('.tree-actions') || e.target === toggle) return;
+    if (nodo._gruppo) { toggle.click(); return; }
     _callbacks.apriElemento?.(nodo.id);
   });
 

@@ -4,7 +4,7 @@
    Il collegamento è bidirezionale: si salva su entrambi gli elementi, così si vede
    da tutte e due le parti e compare nella Mappa collegamenti.
    ============================================================ */
-import { getElementiTutti, getElemento, aggiornaElemento } from './db.js';
+import { getElementiTutti, getElemento, aggiornaElemento, getImpostazione } from './db.js';
 import { log } from './logger.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -49,6 +49,18 @@ export async function montaCollegamenti(box, id) {
     <span class="col-chip" data-id="${esc(e.id)}"><button type="button" class="col-apri" title="Apri">${iconaDi(e)} ${esc(e.titolo || '(senza titolo)')}</button><button type="button" class="col-x" title="Scollega" aria-label="Scollega">✕</button></span>`).join('');
   box.innerHTML = `<div class="col-testa"><strong>🔗 Collegamenti</strong><button type="button" class="btn btn-secondary" data-col="nuovo">＋ Collega…</button></div>
     <div class="col-lista">${chip || '<span class="rac-m-info">Nessun collegamento: collega ticket, task, appunti o progetti.</span>'}</div>`;
+  // Ticket e task: scelta del progetto/macroprogetto a cui appartengono (i ticket ereditano quello della raccolta se non ne hanno uno)
+  if (el.raccoltaId || el.tipo === 'task') {
+    const progetti = tutti.filter(e => (e.tipo === 'macroprogetto' || e.tipo === 'progetto') && !e.raccoltaId)
+      .sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'macroprogetto' ? -1 : 1) || String(a.titolo).localeCompare(String(b.titolo), 'it'));
+    const racc = el.raccoltaId ? ((await getImpostazione('raccolte', [])) || []).find(r => r.id === el.raccoltaId) : null;
+    const ered = !el.parentId && racc?.progettoId ? per.get(racc.progettoId) : null;
+    const riga = document.createElement('div'); riga.className = 'col-prog';
+    riga.innerHTML = `<label for="col-prog-sel"><strong>📁 Progetto</strong></label>
+      <select class="form-select" id="col-prog-sel"><option value="">${ered ? `Quello della raccolta: ${esc(ered.titolo)}` : '— nessun progetto —'}</option>${progetti.map(p => `<option value="${esc(p.id)}" ${p.id === el.parentId ? 'selected' : ''}>${p.tipo === 'macroprogetto' ? '🏛️' : '📁'} ${esc(p.titolo)}</option>`).join('')}</select>`;
+    box.prepend(riga);
+    riga.querySelector('select').onchange = async ev => { await aggiornaElemento(id, { parentId: ev.target.value || null }); log('Progetto del ' + (el.raccoltaId ? 'ticket' : 'task') + ' cambiato', 'modifica'); aggiorna(); };
+  }
   box.querySelector('[data-col="nuovo"]').onclick = () => apriSelettore(id, () => montaCollegamenti(box, id));
   box.querySelectorAll('.col-apri').forEach(b => b.onclick = () => apriQualsiasi(b.closest('.col-chip').dataset.id));
   box.querySelectorAll('.col-x').forEach(b => b.onclick = async () => { await scollega(id, b.closest('.col-chip').dataset.id); montaCollegamenti(box, id); });

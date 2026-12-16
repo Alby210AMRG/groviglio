@@ -3,7 +3,7 @@
    Vista Tabella con gerarchia Macro → Progetto → Elemento
    ============================================================ */
 
-import { getElementi } from './db.js';
+import { elementiGerarchia, filtraMostra, leggiMostra, disegnaSpunte } from './gerarchia.js';
 import { getIcona } from './icons.js';
 
 const TIPO_COLORI = {
@@ -11,6 +11,7 @@ const TIPO_COLORI = {
   idea:     'var(--type-idea)',
   progetto: 'var(--type-progetto)',
   task:     'var(--type-task)',
+  ticket:   'var(--type-ticket, #f59e0b)',
 };
 
 let _sortCol   = 'updatedAt';
@@ -25,8 +26,10 @@ export async function renderTabella() {
   const container = document.getElementById('tabella-container');
   if (!container) return;
 
-  const tutti = await getElementi();
-  const mappa = Object.fromEntries(tutti.map(e => [e.id, e]));
+  const tutti0 = await elementiGerarchia();
+  const mappa = Object.fromEntries(tutti0.map(e => [e.id, e]));
+  // i ticket compaiono solo se appartengono a un progetto (altrimenti sarebbero centinaia di righe senza contesto)
+  const tutti = filtraMostra(tutti0, await leggiMostra()).filter(e => e.tipo !== 'ticket' || e.parentId);
 
   // Costruisce riga piatta con colonne derivate
   const righe = tutti.map(el => {
@@ -81,12 +84,14 @@ export async function renderTabella() {
   container.innerHTML = `
     <!-- Toolbar tabella -->
     <div class="table-toolbar">
+      <span id="tbl-mostra"></span>
       <select class="toolbar-select" id="tbl-filtro-tipo">
         <option value="">Tutti i tipi</option>
         <option value="nota"     ${_filtroTipo==='nota'     ?'selected':''}>📝 Note</option>
         <option value="idea"     ${_filtroTipo==='idea'     ?'selected':''}>💡 Idee</option>
         <option value="progetto" ${_filtroTipo==='progetto' ?'selected':''}>📁 Progetti</option>
         <option value="task"     ${_filtroTipo==='task'     ?'selected':''}>✅ Task</option>
+        <option value="ticket"   ${_filtroTipo==='ticket'   ?'selected':''}>🎫 Ticket</option>
       </select>
 
       <select class="toolbar-select" id="tbl-filtro-macro">
@@ -122,6 +127,7 @@ export async function renderTabella() {
       </table>
     </div>`;
 
+  disegnaSpunte(container.querySelector('#tbl-mostra'), renderTabella);
   // Ordinamento colonne
   container.querySelectorAll('th[data-col]').forEach(th => {
     const col = th.dataset.col;
@@ -175,6 +181,7 @@ export async function renderTabella() {
 
 function rigaHTML(r) {
   const el    = r.el;
+  const sola  = el.tipo === 'ticket';
   const colore = TIPO_COLORI[el.tipo] || 'var(--accent-blue)';
   const pColore = { alta:'var(--danger)', media:'var(--warning)', bassa:'var(--text-muted)' }[el.priorita] || 'var(--text-muted)';
   const dataScad = el.scadenza ? new Date(el.scadenza).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit'}) : '—';
@@ -201,9 +208,9 @@ function rigaHTML(r) {
       <td class="cell-data">${dataScad}</td>
       <td class="cell-data">${dataMod}</td>
       <td class="cell-azioni">
-        <div class="table-azioni">
+        <div class="table-azioni">${sola ? '' : `
           <button class="table-action-btn" data-tbl-action="modifica" data-id="${el.id}" title="Modifica">✏️</button>
-          <button class="table-action-btn danger" data-tbl-action="elimina" data-id="${el.id}" title="Elimina">🗑️</button>
+          <button class="table-action-btn danger" data-tbl-action="elimina" data-id="${el.id}" title="Elimina">🗑️</button>`}
         </div>
       </td>
     </tr>`;
