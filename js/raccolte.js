@@ -373,7 +373,6 @@ export async function renderRaccolte() {
         ${spazioAttivo() ? `<button type="button" class="btn ${r.spazio ? 'btn-primary' : 'btn-secondary'}" data-azione="condividi-raccolta" title="Condividi la raccolta e i suoi ticket con lo spazio condiviso">🤝 ${r.spazio ? 'Condivisa' : 'Condividi'}</button>` : ''}
         <button type="button" class="btn btn-secondary" data-azione="azzera-filtri" title="Cancella la ricerca e torna alla scheda “Aperti”" ${(_query || _tab !== 'aperti') ? '' : 'disabled'}>↺ Azzera filtri</button>
         <button type="button" class="btn btn-secondary" data-azione="excel" title="Scarica tutti i ticket con tutti i dati in un file Excel">📊 Excel</button>
-        <button type="button" class="btn btn-secondary" data-azione="anytype">⬇️ Anytype</button>
         <button type="button" class="btn btn-primary" data-azione="nuovo">＋ Nuovo</button>
       </div>
       ${_vista === 'kanban' ? kbHTML(r, righe) : `

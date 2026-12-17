@@ -107,14 +107,21 @@
 <!-- ══════════════════════════════════════════════════════════
      BANNER AGGIORNAMENTO
 ══════════════════════════════════════════════════════════ -->
-<div id="update-banner">
-  <span>🚀</span>
-  <span id="update-msg">Nuova versione disponibile</span>
-  <button id="update-aggiorna">Aggiorna</button>
-  <button id="update-chiudi"
-    style="background:transparent;border:none;color:#fff;cursor:pointer;font-size:1rem;padding:0 4px">
-    ✕
-  </button>
+<div id="update-banner" role="status" aria-live="polite">
+  <div class="ub-riga">
+    <img class="ub-logo" src="/groviglio/icons/icon-192.png" alt="" width="40" height="40">
+    <div class="ub-testo">
+      <div class="ub-titolo">Aggiornamento disponibile</div>
+      <div class="ub-sotto" id="update-msg">Nuova versione pronta per essere installata</div>
+    </div>
+    <button id="update-chiudi" class="ub-x" title="Dopo" aria-label="Dopo">✕</button>
+  </div>
+  <div class="ub-novita" id="update-novita" hidden></div>
+  <div class="ub-azioni">
+    <button id="update-novita-btn" class="ub-sec" type="button" aria-expanded="false">✨ Novità</button>
+    <button id="update-dopo" class="ub-sec" type="button">Dopo</button>
+    <button id="update-aggiorna" class="ub-pri" type="button">Aggiorna</button>
+  </div>
 </div>
 
 <!-- ══════════════════════════════════════════════════════════

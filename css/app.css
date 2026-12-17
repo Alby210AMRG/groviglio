@@ -1827,46 +1827,43 @@ body {
   to { opacity: 0; transform: translateY(8px) scale(.95); }
 }
 
-/* Banner aggiornamento */
+/* Banner aggiornamento (0.050): scheda flottante in basso a sinistra su desktop, barra in alto su mobile */
 #update-banner {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  background: linear-gradient(135deg, var(--accent-blue), var(--accent-orange));
-  color: var(--on-accent);
-  padding: 10px 20px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: .82rem;
-  font-weight: 500;
-  z-index: 999;
-  transform: translateY(-100%);
-  transition: transform var(--transition-slow);
-  box-shadow: var(--shadow-md);
+  position: fixed; left: 16px; bottom: 16px; width: 340px; max-width: calc(100vw - 32px);
+  background: var(--bg-card, var(--bg-secondary)); color: var(--text-primary);
+  border: 1px solid var(--border, rgba(128,128,128,.3)); border-radius: 16px; padding: 14px;
+  box-shadow: 0 12px 36px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.03);
+  z-index: 9500; display: flex; flex-direction: column; gap: 10px; font-size: .85rem;
+  opacity: 0; transform: translateY(16px) scale(.98); pointer-events: none;
+  transition: opacity .25s ease, transform .3s cubic-bezier(.2,.8,.2,1);
 }
-#update-banner.visible { transform: translateY(0); }
-#update-banner button {
-  background: rgba(23,26,33,.18);
-  border: 1px solid rgba(23,26,33,.45);
-  color: var(--on-accent);
-  padding: 4px 12px;
-  border-radius: 99px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: var(--font-ui);
-  flex-shrink: 0;
+#update-banner.visible { opacity: 1; transform: none; pointer-events: auto; }
+#update-banner .ub-riga { display: flex; align-items: center; gap: 12px; }
+#update-banner .ub-logo { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
+#update-banner .ub-testo { flex: 1; min-width: 0; }
+#update-banner .ub-titolo { font-weight: 700; font-size: .92rem; }
+#update-banner .ub-sotto { color: var(--text-muted); font-size: .78rem; margin-top: 2px; line-height: 1.35; }
+#update-banner .ub-x { display: none; background: transparent; border: 0; color: var(--text-muted); font-size: 1rem; cursor: pointer; padding: 4px; }
+#update-banner .ub-novita { font-size: .78rem; line-height: 1.45; color: var(--text-secondary, var(--text-primary)); background: rgba(128,128,128,.1); border-radius: 10px; padding: 9px 11px; max-height: 38vh; overflow-y: auto; }
+#update-banner .ub-novita[hidden] { display: none; }
+#update-banner .ub-novita ul { margin: 0; padding-left: 16px; }
+#update-banner .ub-novita li { margin: 3px 0; }
+#update-banner .ub-azioni { display: flex; gap: 8px; }
+#update-banner .ub-azioni button { flex: 1; border-radius: 10px; padding: 8px 10px; font-size: .82rem; font-weight: 600; cursor: pointer; font-family: var(--font-ui); border: 1px solid var(--border, rgba(128,128,128,.35)); background: transparent; color: var(--text-primary); }
+#update-banner .ub-azioni button:hover { background: rgba(128,128,128,.14); }
+#update-banner .ub-azioni .ub-pri { background: var(--accent-blue); border-color: transparent; color: var(--on-accent); }
+#update-banner .ub-azioni .ub-pri:hover { filter: brightness(1.08); background: var(--accent-blue); }
+@media (max-width: 768px) {
+  #update-banner { left: 10px; right: 10px; top: 10px; bottom: auto; width: auto; max-width: none; padding: 12px; border-radius: 16px;
+    border-color: color-mix(in srgb, var(--accent-blue) 55%, transparent);
+    transform: translateY(-120%); opacity: 1; }
+  #update-banner.visible { transform: none; }
+  #update-banner .ub-x { display: block; }
+  #update-banner .ub-azioni #update-dopo { display: none; }
+  #update-banner .ub-azioni button { padding: 10px; }
 }
-#update-banner #update-aggiorna {
-  margin-left: auto;   /* spinge il bottone Aggiorna a destra */
-}
-#update-banner #update-chiudi {
-  background: transparent;
-  border: none;
-  font-size: 1rem;
-  padding: 0 4px;
-  opacity: .7;
-}
+.badge-obs { font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 7px; border-radius: 99px; background: rgba(245,158,11,.18); color: #f59e0b; margin-left: 6px; vertical-align: middle; }
+.cell-sel { width: 28px; text-align: center; }
 
 /* Banner backup */
 #backup-banner {

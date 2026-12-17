@@ -2116,17 +2116,6 @@ async function renderImpostazioni() {
         </div>
 
         <div class="settings-item">
-          <div class="settings-item-icon">⬇️</div>
-          <div class="settings-item-info">
-            <div class="settings-item-label">Importa da Anytype</div>
-            <div class="settings-item-desc">Legge i tuoi oggetti dall'app Anytype aperta su questo PC</div>
-          </div>
-          <div class="settings-item-ctrl">
-            <button class="btn btn-secondary" id="btn-anytype">⬇️ Importa</button>
-          </div>
-        </div>
-
-        <div class="settings-item">
           <div class="settings-item-icon">🗄️</div>
           <div class="settings-item-info">
             <div class="settings-item-label">Storico (archivio locale)</div>
@@ -2135,6 +2124,24 @@ async function renderImpostazioni() {
           <div class="settings-item-ctrl" style="display:flex;gap:8px">
             <button class="btn btn-secondary" id="btn-archivia">Archivia…</button>
             <button class="btn btn-secondary" id="btn-storico">Apri</button>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title" data-accordion="obsolete">🕰️ Obsolete (da rimuovere)</div>
+        <div class="settings-item stack settings-item-nobordo">
+          <div class="settings-item-info"><div class="settings-item-desc">Funzioni che non dovresti più usare perché Groviglio ha preso il posto di AnyType. Funzionano ancora; tra qualche versione verranno tolte dal programma.</div></div>
+        </div>
+        <div class="settings-item">
+          <div class="settings-item-icon">⬇️</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Importa da Anytype <span class="badge-obs">obsoleto</span></div>
+            <div class="settings-item-desc">Legge i tuoi oggetti dall'app Anytype aperta su questo PC</div>
+          </div>
+          <div class="settings-item-ctrl">
+            <button class="btn btn-secondary" id="btn-anytype">⬇️ Importa</button>
           </div>
         </div>
 

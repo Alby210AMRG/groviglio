@@ -1,5 +1,5 @@
 {
-  "version": "0.049",
-  "date": "2026-12-16",
-  "changelog": "Ticket, task e procedure collegati a macroprogetti e progetti (anche per raccolta); spunte Ticket/Task in Cervello, Mappa, Albero, Tabella e Impostazioni."
+  "version": "0.050",
+  "date": "2026-12-17",
+  "changelog": "Task con Macroprogetto e Progetto (anche in blocco dalla Tabella); sezione Obsolete per AnyType; contatore Firestore; nuovo banner di aggiornamento con Novità."
 }

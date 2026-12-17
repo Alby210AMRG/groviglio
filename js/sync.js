@@ -165,11 +165,31 @@ async function token() {
   return _id;
 }
 
+/* ─── Contatore di letture/scritture Firestore (stima di questo dispositivo, solo locale) ─── */
+let _cont = null, _contT = null;
+const oggiChiave = () => new Date().toISOString().slice(0, 10);
+async function conta(letture, scritture) {
+  if (!letture && !scritture) return;
+  if (!_cont) _cont = (await getImpostazione('syncContatori', null)) || {};
+  const k = oggiChiave(); const g = _cont[k] || (_cont[k] = { r: 0, w: 0 }); g.r += letture; g.w += scritture;
+  for (const d of Object.keys(_cont).sort().slice(0, -30)) delete _cont[d];     // tengo gli ultimi 30 giorni
+  clearTimeout(_contT); _contT = setTimeout(() => { import('./db.js').then(m => m.setImpostazioneGrezza('syncContatori', _cont)).catch(() => {}); annuncia(); }, 1500);
+}
+export async function contatoriFirestore() {
+  const c = _cont || (await getImpostazione('syncContatori', null)) || {}; _cont = c;
+  const somma = n => Object.entries(c).filter(([d]) => d >= new Date(Date.now() - (n - 1) * 864e5).toISOString().slice(0, 10)).reduce((a, [, v]) => ({ r: a.r + v.r, w: a.w + v.w }), { r: 0, w: 0 });
+  return { oggi: c[oggiChiave()] || { r: 0, w: 0 }, sette: somma(7) };
+}
+
 /* ─── Firestore (REST) ───────────────────────────────────────── */
 async function fs(percorso, corpo, metodo = 'POST') {
   const t = await token();
   const r = await fetch(`${dbUrl()}${percorso}`, { method: metodo, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(corpo) });
   const j = await r.json().catch(() => ({}));
+  try {   // contatore (stima locale): letture = documenti ricevuti, scritture = documenti inviati
+    if (r.ok) conta(percorso.endsWith(':runQuery') ? Math.max(1, Array.isArray(j) ? j.filter(x => x.document).length : 0) : 0,
+      percorso.endsWith(':commit') ? (corpo?.writes?.length || 0) : (metodo !== 'GET' && !percorso.endsWith(':runQuery') ? 1 : 0));
+  } catch (_) { /* il contatore non deve mai bloccare la sincronizzazione */ }
   if (!r.ok) throw new Error((Array.isArray(j) ? j[0]?.error?.message : j?.error?.message) || ('Firestore ' + r.status));
   return j;
 }
@@ -556,6 +576,7 @@ export function aggiornaRiquadroSync() {
     ? `Collegato come <strong>${s.email}</strong>. ${s.inCorso ? 'Sincronizzo…' : 'Ultima sincronizzazione: ' + ora(s.ultimaSync) + '.'}` +
       `${s.spazio ? ` Spazio condiviso: <strong>${s.spazio.nome}</strong> (${s.admin ? 'amministratore' : 'utente'}).` : ''}${s.inAttesa ? ` In attesa di invio: ${s.inAttesa}.` : ''}${s.grandi ? ` ⚠️ ${s.grandi} voci troppo grandi restano solo qui.` : ''}${s.errore ? `<br><span style="color:var(--danger,#E04860)">⚠️ ${s.errore}</span>` : ''}`
     : (s.configurato ? 'Non collegato: i dati restano solo su questo dispositivo.' : 'Non configurato: per sincronizzare serve un tuo progetto Firebase (premi Accedi e segui la guida).');
+  if (s.collegato) contatoriFirestore().then(c => { const b = document.getElementById('sync-stato'); if (b && !b.querySelector('.sync-cont')) b.insertAdjacentHTML('beforeend', `<div class="sync-cont" style="margin-top:6px;font-size:.78rem;color:var(--text-muted)">📊 Firestore su questo dispositivo — oggi: ${c.oggi.r} letture, ${c.oggi.w} scritture · ultimi 7 giorni: ${c.sette.r} / ${c.sette.w}. Limiti gratuiti giornalieri: 50.000 letture, 20.000 scritture (il dato ufficiale è in Firebase → Firestore → Utilizzo).</div>`); }).catch(() => {});
   document.getElementById('btn-sync-accedi')?.toggleAttribute('hidden', s.collegato);
   document.getElementById('btn-sync-ora')?.toggleAttribute('hidden', !s.collegato);
   document.getElementById('btn-sync-esci')?.toggleAttribute('hidden', !s.collegato);

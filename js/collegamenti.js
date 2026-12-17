@@ -50,7 +50,23 @@ export async function montaCollegamenti(box, id) {
   box.innerHTML = `<div class="col-testa"><strong>🔗 Collegamenti</strong><button type="button" class="btn btn-secondary" data-col="nuovo">＋ Collega…</button></div>
     <div class="col-lista">${chip || '<span class="rac-m-info">Nessun collegamento: collega ticket, task, appunti o progetti.</span>'}</div>`;
   // Ticket e task: scelta del progetto/macroprogetto a cui appartengono (i ticket ereditano quello della raccolta se non ne hanno uno)
-  if (el.raccoltaId || el.tipo === 'task') {
+  if (!el.raccoltaId && el.tipo === 'task') {
+    const macros = tutti.filter(e => e.tipo === 'macroprogetto').sort((a, b) => String(a.titolo).localeCompare(String(b.titolo), 'it'));
+    const progs = tutti.filter(e => e.tipo === 'progetto' && !e.raccoltaId);
+    const pa = el.parentId ? per.get(el.parentId) : null;
+    let macroSel = pa ? (pa.tipo === 'macroprogetto' ? pa.id : (pa.parentId && per.get(pa.parentId)?.tipo === 'macroprogetto' ? pa.parentId : '')) : '';
+    const progSel = pa && pa.tipo !== 'macroprogetto' ? pa.id : '';
+    const riga = document.createElement('div'); riga.className = 'col-prog';
+    const opz = (lista, sel, vuoto) => `<option value="">${vuoto}</option>` + lista.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.titolo)}</option>`).join('');
+    const disegna = () => {
+      const figli = progs.filter(p => macroSel ? p.parentId === macroSel : true);
+      riga.innerHTML = `<label><strong>🏛️ Macroprogetto</strong></label><select class="form-select" id="col-macro-sel">${opz(macros, macroSel, '— nessuno —')}</select>
+        <label><strong>📁 Progetto</strong></label><select class="form-select" id="col-prog-sel">${opz(figli, progSel && figli.some(p => p.id === progSel) ? progSel : '', macroSel ? '— solo il macroprogetto —' : '— nessun progetto —')}</select>`;
+      riga.querySelector('#col-macro-sel').onchange = async ev => { macroSel = ev.target.value; await aggiornaElemento(id, { parentId: macroSel || null }); log('Macroprogetto del task cambiato', 'modifica'); aggiorna(); disegna(); };
+      riga.querySelector('#col-prog-sel').onchange = async ev => { await aggiornaElemento(id, { parentId: ev.target.value || macroSel || null }); log('Progetto del task cambiato', 'modifica'); aggiorna(); };
+    };
+    disegna(); box.prepend(riga);
+  } else if (el.raccoltaId) {
     const progetti = tutti.filter(e => (e.tipo === 'macroprogetto' || e.tipo === 'progetto') && !e.raccoltaId)
       .sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'macroprogetto' ? -1 : 1) || String(a.titolo).localeCompare(String(b.titolo), 'it'));
     const racc = el.raccoltaId ? ((await getImpostazione('raccolte', [])) || []).find(r => r.id === el.raccoltaId) : null;

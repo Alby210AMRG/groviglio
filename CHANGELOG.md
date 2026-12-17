@@ -5,6 +5,12 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.050
+- Task con **Macroprogetto** e **Progetto** a cascata nel dettaglio; dalla Tabella «Assegna al progetto…» sposta in blocco i task spuntati o quelli con una parola nel titolo.
+- Impostazioni → nuova sezione **Obsolete (da rimuovere)**: ci sono «Importa da Anytype» (tolto anche dal pulsante delle Raccolte), ancora funzionante.
+- Impostazioni → Sincronizzazione: contatore di letture e scritture Firestore di questo dispositivo (oggi e 7 giorni).
+- Nuovo banner di aggiornamento: scheda elegante in basso a sinistra su desktop, barra rifatta su mobile, con «Novità» a scomparsa.
+
 ## 0.049
 - Ticket, task e procedure fanno parte di Macroprogetti e Progetti: campo «📁 Progetto» nel dettaglio di ticket e task, progetti collegati nell'editor delle procedure.
 - Impostazioni → «Raccolte e progetti»: collega una raccolta (es. Porrini) a un macroprogetto (es. Porrini Moda e Casa); tutti i suoi ticket, anche i futuri, ne fanno parte senza modificarli uno a uno.

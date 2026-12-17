@@ -19,6 +19,7 @@ let _sortDir   = 'desc';
 let _filtroTipo = '';
 let _filtroMacro = '';
 let _callbacks = {};
+const _sel = new Set();   // righe spuntate per «Assegna al progetto»
 
 export function initTableView(callbacks) { _callbacks = callbacks; }
 
@@ -69,6 +70,7 @@ export async function renderTabella() {
   )];
 
   const colonne = [
+    { key: 'sel',           label: '',               sortable: false, cls: 'cell-sel' },
     { key: 'icona',         label: '',               sortable: false, cls: 'cell-icon' },
     { key: 'macroprogetto', label: 'Macroprogetto',  sortable: true,  cls: 'cell-macroprogetto' },
     { key: 'progetto',      label: 'Progetto',       sortable: true,  cls: '' },
@@ -85,6 +87,7 @@ export async function renderTabella() {
     <!-- Toolbar tabella -->
     <div class="table-toolbar">
       <span id="tbl-mostra"></span>
+      <button type="button" class="btn btn-secondary" id="tbl-assegna" title="Sposta i task spuntati (o quelli con una parola nel titolo) in un macroprogetto o progetto">📁 Assegna al progetto…${_sel.size ? ` (${_sel.size})` : ''}</button>
       <select class="toolbar-select" id="tbl-filtro-tipo">
         <option value="">Tutti i tipi</option>
         <option value="nota"     ${_filtroTipo==='nota'     ?'selected':''}>📝 Note</option>
@@ -128,6 +131,8 @@ export async function renderTabella() {
     </div>`;
 
   disegnaSpunte(container.querySelector('#tbl-mostra'), renderTabella);
+  container.querySelectorAll('.tbl-chk').forEach(c => c.addEventListener('click', e => { e.stopPropagation(); c.checked ? _sel.add(c.dataset.id) : _sel.delete(c.dataset.id); const b = container.querySelector('#tbl-assegna'); if (b) b.textContent = `📁 Assegna al progetto…${_sel.size ? ` (${_sel.size})` : ''}`; }));
+  container.querySelector('#tbl-assegna')?.addEventListener('click', () => apriAssegna(tutti0, filtrate));
   // Ordinamento colonne
   container.querySelectorAll('th[data-col]').forEach(th => {
     const col = th.dataset.col;
@@ -156,7 +161,7 @@ export async function renderTabella() {
   // Click riga
   container.querySelectorAll('tr[data-id]').forEach(tr => {
     tr.addEventListener('click', (e) => {
-      if (e.target.closest('.table-azioni')) return;
+      if (e.target.closest('.table-azioni') || e.target.closest('.cell-sel')) return;
       _callbacks.apriElemento?.(tr.dataset.id);
     });
   });
@@ -189,6 +194,7 @@ function rigaHTML(r) {
 
   return `
     <tr data-id="${el.id}">
+      <td class="cell-sel">${el.tipo === 'task' ? `<input type="checkbox" class="tbl-chk" data-id="${el.id}" ${_sel.has(el.id) ? 'checked' : ''}>` : ''}</td>
       <td class="cell-icon">${r.icona}</td>
       <td class="cell-macroprogetto" style="color:var(--text-muted)">${escH(r.macroprogetto)}</td>
       <td style="color:var(--text-muted)">${escH(r.progetto)}</td>
@@ -214,6 +220,41 @@ function rigaHTML(r) {
         </div>
       </td>
     </tr>`;
+}
+
+/** Finestra «Assegna al progetto»: i task spuntati, oppure tutti i task senza progetto con una parola nel titolo */
+function apriAssegna(tutti, visibili) {
+  document.getElementById('tbl-ass-ov')?.remove();
+  const progetti = tutti.filter(e => (e.tipo === 'macroprogetto' || e.tipo === 'progetto') && !e.raccoltaId)
+    .sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'macroprogetto' ? -1 : 1) || String(a.titolo).localeCompare(String(b.titolo), 'it'));
+  const ov = document.createElement('div'); ov.id = 'tbl-ass-ov'; ov.className = 'rac-overlay';
+  ov.innerHTML = `<div class="rac-modale" role="dialog" aria-modal="true" style="max-width:560px">
+    <div class="rac-m-testa"><strong style="flex:1;font-size:1.05rem">📁 Assegna al progetto</strong><button type="button" class="btn btn-ghost" data-x>✕</button></div>
+    <div class="rac-m-corpo">
+      <label class="rac-f-nome">Macroprogetto o progetto</label>
+      <select class="form-select" id="ass-prog"><option value="">— nessuno (toglie il progetto) —</option>${progetti.map(p => `<option value="${p.id}">${p.tipo === 'macroprogetto' ? '🏛️' : '📁'} ${escH(p.titolo)}</option>`).join('')}</select>
+      <label class="rac-f-check" style="margin-top:12px"><input type="radio" name="ass-modo" value="sel" ${_sel.size ? 'checked' : ''}> I task spuntati nella tabella (${_sel.size})</label>
+      <label class="rac-f-check"><input type="radio" name="ass-modo" value="parola" ${_sel.size ? '' : 'checked'}> Tutti i task <b>senza progetto</b> con questa parola nel titolo:</label>
+      <input class="form-input" id="ass-parola" placeholder="es. Porrini" style="margin-left:24px;max-width:280px">
+      <div class="rac-m-info" id="ass-anteprima" style="margin-top:10px"></div></div>
+    <div class="rac-m-piede"><span style="flex:1"></span><button type="button" class="btn btn-secondary" data-x>Annulla</button><button type="button" class="btn btn-primary" id="ass-ok">Assegna</button></div></div>`;
+  document.body.appendChild(ov);
+  const quali = () => {
+    const modo = ov.querySelector('[name="ass-modo"]:checked').value;
+    if (modo === 'sel') return tutti.filter(e => _sel.has(e.id));
+    const w = ov.querySelector('#ass-parola').value.trim().toLowerCase();
+    return w ? tutti.filter(e => e.tipo === 'task' && !e.raccoltaId && !e.parentId && String(e.titolo).toLowerCase().includes(w)) : [];
+  };
+  const agg = () => { const q = quali(); ov.querySelector('#ass-anteprima').textContent = q.length ? `${q.length} task: ${q.slice(0, 4).map(e => '“' + e.titolo + '”').join(', ')}${q.length > 4 ? '…' : ''}` : 'Nessun task selezionato.'; };
+  ov.addEventListener('input', agg); ov.addEventListener('change', agg); agg();
+  const chiudi = () => ov.remove();
+  ov.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', chiudi));
+  ov.querySelector('#ass-ok').addEventListener('click', async () => {
+    const q = quali(), p = ov.querySelector('#ass-prog').value; if (!q.length) return;
+    const { aggiornaElemento } = await import('./db.js');
+    for (const e of q) await aggiornaElemento(e.id, { parentId: p || null });
+    _sel.clear(); chiudi(); document.dispatchEvent(new CustomEvent('storico-cambiato')); renderTabella();
+  });
 }
 
 function dataRel(iso) {

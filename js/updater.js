@@ -5,7 +5,7 @@
 
 import { log } from './logger.js';
 
-export const VERSION_LOCALE = '0.049';
+export const VERSION_LOCALE = '0.050';
 const VERSION_URL = 'https://raw.githubusercontent.com/Alby210AMRG/groviglio/main/version.json';
 
 let _bannerEl = null;
@@ -66,9 +66,12 @@ export function initUpdater() {
     log('Utente ha confermato aggiornamento', 'sistema');
     window._applicaAggiornamento?.();
   });
-  document.getElementById('update-chiudi')?.addEventListener('click', () => {
-    _bannerEl.classList.remove('visible');
-    log('Utente ha rimandato aggiornamento', 'sistema');
+  const dopo = () => { _bannerEl.classList.remove('visible'); log('Utente ha rimandato aggiornamento', 'sistema'); };
+  document.getElementById('update-chiudi')?.addEventListener('click', dopo);
+  document.getElementById('update-dopo')?.addEventListener('click', dopo);
+  document.getElementById('update-novita-btn')?.addEventListener('click', e => {
+    const box = document.getElementById('update-novita'); const apri = box.hidden;
+    box.hidden = !apri; e.currentTarget.setAttribute('aria-expanded', String(apri)); e.currentTarget.textContent = apri ? '✨ Novità ▴' : '✨ Novità';
   });
 
   // ── Controllo versione ──────────────────────────────────
@@ -131,11 +134,17 @@ function isVersionePiuRecente(remota, locale) {
 function mostraBannerAggiornamento(changelog = '', versione = '') {
   if (!_bannerEl) return;
   const msgEl = _bannerEl.querySelector('#update-msg');
-  if (msgEl) {
-    const v = versione ? ` ${versione}` : '';
-    msgEl.textContent = changelog
-      ? `🚀 Versione${v} disponibile (hai la ${VERSION_LOCALE}) — ${changelog}`
-      : `🚀 Versione${v} disponibile (hai la ${VERSION_LOCALE}) — premi per installare`;
+  if (msgEl) msgEl.textContent = `La versione ${versione || 'nuova'} è pronta per essere installata (hai la ${VERSION_LOCALE}).`;
+  // Novità: l'elenco completo dal CHANGELOG online; se non è raggiungibile, la frase breve di version.json
+  const box = _bannerEl.querySelector('#update-novita'); const btn = _bannerEl.querySelector('#update-novita-btn');
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const breve = () => { box.innerHTML = `<ul><li>${esc(changelog || 'Miglioramenti e correzioni.')}</li></ul>`; };
+  if (box) { box.hidden = true; if (btn) { btn.textContent = '✨ Novità'; btn.setAttribute('aria-expanded', 'false'); } breve();
+    fetch(VERSION_URL.replace('version.json', 'CHANGELOG.md'), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
+      const m = t.match(new RegExp('## ' + String(versione).replace(/\./g, '\\.') + '\\s*\\n([\\s\\S]*?)(?=\\n## |$)'));
+      const righe = m ? m[1].split('\n').filter(l => l.trim().startsWith('- ')).map(l => l.trim().slice(2)) : [];
+      if (righe.length) box.innerHTML = '<ul>' + righe.map(r => `<li>${esc(r).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>')}</li>`).join('') + '</ul>';
+    }).catch(() => {});
   }
   _bannerEl.classList.add('visible');
 }
