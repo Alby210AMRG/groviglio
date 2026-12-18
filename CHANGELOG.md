@@ -5,6 +5,13 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.051
+- **Ticket su telefono:** nuova vista «Schede» (predefinita su mobile) con titolo, campi principali e pulsante «🔎 Traccia»; le azioni rare (Colonne, Campi, Excel…) stanno nel menu «⋯».
+- **Link tracking per vettore:** per ogni vettore scegli se aprire il link, copiare il numero e aprire il link, o solo copiare il numero. BRT parte su «copia e apri MyBRT» (la ricerca pubblica non trova i numeri di Amazon/SendCloud). Nella stessa finestra c'è la verifica dei ticket senza link.
+- **Elenco** sempre aggiornato all'apertura e a prova di elementi difettosi (prima poteva restare vuoto dopo molte ore); pulsante «Ricarica».
+- **Procedure** spostata sotto «Appunti e progetti».
+- Nei ticket nuovi il campo data «Creazione» parte da oggi.
+
 ## 0.050
 - Task con **Macroprogetto** e **Progetto** a cascata nel dettaglio; dalla Tabella «Assegna al progetto…» sposta in blocco i task spuntati o quelli con una parola nel titolo.
 - Impostazioni → nuova sezione **Obsolete (da rimuovere)**: ci sono «Importa da Anytype» (tolto anche dal pulsante delle Raccolte), ancora funzionante.

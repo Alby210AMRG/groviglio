@@ -1,5 +1,5 @@
 {
-  "version": "0.050",
-  "date": "2026-12-17",
-  "changelog": "Task con Macroprogetto e Progetto (anche in blocco dalla Tabella); sezione Obsolete per AnyType; contatore Firestore; nuovo banner di aggiornamento con Novità."
+  "version": "0.051",
+  "date": "2026-12-18",
+  "changelog": "Ticket su telefono a schede; tracking con modalità per vettore (BRT copia e apri MyBRT); Elenco più robusto; Procedure in Appunti e progetti; Creazione precompilata."
 }

@@ -40,7 +40,8 @@ let _query = '';
 let _sort = { col: '__creato', dir: 'desc' };
 try { const sv = JSON.parse(localStorage.getItem('groviglio-sort') || 'null'); if (sv?.col) _sort = sv; } catch (_) { /* uso il valore predefinito */ }
 let _limite = 150;
-let _vista = (() => { try { return localStorage.getItem('groviglio_rac_vista') || 'tabella'; } catch { return 'tabella'; } })();   // tabella | kanban
+const èMobile = () => window.matchMedia('(max-width: 768px)').matches;
+let _vista = (() => { try { return localStorage.getItem('groviglio_rac_vista') || (èMobile() ? 'schede' : 'tabella'); } catch { return 'tabella'; } })();   // tabella | kanban
 
 let _callbacks = {};
 let _cache = [];                // ticket della raccolta corrente
@@ -136,17 +137,23 @@ async function caricaDefs() {
   }
   if (pulito) await salvaDefs();
   _trk = { ...TRACKING_BASE, ...((await getImpostazione('trackingLink', null)) || {}) };
+  for (const k of ['brt', 'bartolini']) if (!_trk[k] || /sped_det_show/.test(_trk[k])) _trk[k] = BRT_URL;     // il vecchio indirizzo pubblico di BRT non funziona più per questi numeri
+  _modi = { ...MODI_BASE, ...((await getImpostazione('trackingModo', null)) || {}) };
   if (!_defs.some(d => d.id === _correnteId)) _correnteId = _defs[0].id;
   for (const r of _defs) for (const c of r.campi) registraNomiCampi({ [c.id]: c.nome });   // per la cronologia delle modifiche
 }
 /* ─── Link di tracking per vettore ─────────────────────────────
    Impostazione 'trackingLink': { "ups": "https://…{tracking}" }. La chiave è il nome del vettore in minuscolo. */
+/* BRT: la ricerca pubblica non trova i numeri di Amazon/SendCloud; serve MyBRT (con login). Il numero si copia e si incolla nella ricerca. */
+const BRT_URL = 'https://www.mybrt.it/business/IT/myparcels/track_and_trace';
+const MODI_BASE = { brt: 'copia-apri', bartolini: 'copia-apri' };
+let _modi = { ...MODI_BASE };
 const TRACKING_BASE = {
   ups: 'https://www.ups.com/track?loc=it_IT&tracknum={tracking}',
   dhl: 'https://www.dhl.com/it-it/home/tracking.html?tracking-id={tracking}',
   gls: 'https://www.gls-italy.com/?option=com_gls&view=track_e_trace&mode=search&numero_spedizione={tracking}',
-  brt: 'https://vas.brt.it/vas/sped_det_show.hsm?referer=sped_numspe_par.htm&Nspediz={tracking}',
-  bartolini: 'https://vas.brt.it/vas/sped_det_show.hsm?referer=sped_numspe_par.htm&Nspediz={tracking}',
+  brt: BRT_URL,
+  bartolini: BRT_URL,
   sda: 'https://www.sda.it/wps/portal/Servizi_online/ricerca_spedizioni?locale=it&tracing.letteraVettura={tracking}',
   fedex: 'https://www.fedex.com/fedextrack/?trknbr={tracking}',
   tnt: 'https://www.tnt.com/express/it_it/site/tracking.html?searchType=con&cons={tracking}',
@@ -155,16 +162,28 @@ const TRACKING_BASE = {
   'amazon': 'https://track.amazon.it/tracking/{tracking}',
 };
 let _trk = { ...TRACKING_BASE };
+/** Esegue l'azione scelta per il vettore: apre il link, copia il numero, o entrambi */
+async function eseguiTracking(r, el) {
+  const t = infoTracking(r, el);
+  if (!t) { alert('Imposta il Vettore e scrivi il numero di tracking. Se il vettore non ha un link, aggiungilo in Impostazioni › Link tracking.'); return; }
+  if (t.modo !== 'apri') {
+    try { await navigator.clipboard.writeText(t.num); (await import('./ui.js')).mostraToast(`📋 Numero ${t.num} copiato`); } catch { prompt('Copia il numero di tracking:', t.num); }
+  }
+  if (t.modo !== 'copia' && t.url) window.open(t.url, '_blank', 'noopener');
+}
 /** URL di tracking del ticket (o null): vettore + numero scritto nel campo Tracking */
-function urlTracking(r, el) {
+function urlTracking(r, el) { return infoTracking(r, el)?.url || null; }
+function infoTracking(r, el) {
   const cv = r.campi.find(c => c.tipo === 'selezione' && /^vettore$/i.test(c.nome.trim()));
   const ct = r.campi.find(c => /^tracking$/i.test(c.nome.trim()));
   if (!cv || !ct) return null;
   const num = String(el.campi?.[ct.id] ?? '').trim();
   const nome = (cv.opzioni.find(o => o.id === el.campi?.[cv.id])?.label || '').trim().toLowerCase();
   if (!num || !nome) return null;
-  const modello = _trk[nome] || Object.entries(_trk).find(([k]) => nome.includes(k))?.[1];
-  return modello ? modello.replace('{tracking}', encodeURIComponent(num)) : null;
+  const chiave = _trk[nome] !== undefined ? nome : Object.keys(_trk).find(k => nome.includes(k));
+  const modello = chiave ? _trk[chiave] : null; const modo = (chiave && _modi[chiave]) || 'apri';
+  if (!modello && modo !== 'copia') return null;
+  return { url: modello ? modello.replace('{tracking}', encodeURIComponent(num)) : null, modo, num };
 }
 
 async function salvaDefs() { await setImpostazione('raccolte', _defs); }
@@ -197,7 +216,8 @@ function htmlCella(c, el) {
     case 'link': return `<a href="${esc(v)}" target="_blank" rel="noopener" class="rac-link">${esc(String(v).replace(/^https?:\/\//, ''))}</a>`;
     default: {
       const r = raccolta(), u = r && /^tracking$/i.test(c.nome.trim()) ? urlTracking(r, el) : null;
-      return u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="rac-link" title="Apri il tracking">🔎 ${esc(v)}</a>` : `<span class="rac-testo">${esc(v)}</span>`;
+      const t = u ? infoTracking(r, el) : null;
+      return u || (t && t.modo === 'copia') ? `<a href="${esc(u || '#')}" ${t.modo === 'apri' ? 'target="_blank" rel="noopener"' : `data-trk="${esc(el.id)}"`} class="rac-link" title="${t.modo === 'apri' ? 'Apri il tracking' : 'Copia il numero' + (t.url ? ' e apri il tracking' : '')}">🔎 ${esc(v)}</a>` : `<span class="rac-testo">${esc(v)}</span>`;
     }
   }
 }
@@ -341,6 +361,7 @@ export async function renderRaccolte() {
   const vecchio = cont.querySelector('.rac-tabella-wrap');
   const scrollX = vecchio ? vecchio.scrollLeft : 0, scrollY = vecchio ? vecchio.scrollTop : 0;
 
+  const mob = èMobile();
   cont.innerHTML = `
     <div class="rac-wrap">
       <div class="rac-raccolte">${selezioneRaccolta}
@@ -348,11 +369,13 @@ export async function renderRaccolte() {
       <div class="rac-barra">
         <div class="rac-tabs">${tabs}</div>
         <div class="rac-vista" role="group" aria-label="Tipo di vista">
+          <button type="button" data-vista="schede" class="${_vista === 'schede' ? 'attiva' : ''}">▦ Schede</button>
           <button type="button" data-vista="tabella" class="${_vista === 'tabella' ? 'attiva' : ''}">▤ Tabella</button>
           <button type="button" data-vista="kanban" class="${_vista === 'kanban' ? 'attiva' : ''}">▥ Kanban</button>
         </div>
         ${_vista === 'kanban' ? kbSelettore(r) : ''}
         <input type="search" id="rac-cerca" class="form-input rac-cerca" placeholder="Cerca nei ticket…" value="${esc(_query)}">
+        ${mob ? '<details class="rac-altro"><summary class="btn btn-secondary" aria-label="Altre azioni">⋯</summary><div class="rac-altro-menu">' : ''}
         <details class="rac-colonne">
           <summary class="btn btn-secondary">☰ Colonne</summary>
           <div class="rac-colonne-menu">
@@ -373,9 +396,10 @@ export async function renderRaccolte() {
         ${spazioAttivo() ? `<button type="button" class="btn ${r.spazio ? 'btn-primary' : 'btn-secondary'}" data-azione="condividi-raccolta" title="Condividi la raccolta e i suoi ticket con lo spazio condiviso">🤝 ${r.spazio ? 'Condivisa' : 'Condividi'}</button>` : ''}
         <button type="button" class="btn btn-secondary" data-azione="azzera-filtri" title="Cancella la ricerca e torna alla scheda “Aperti”" ${(_query || _tab !== 'aperti') ? '' : 'disabled'}>↺ Azzera filtri</button>
         <button type="button" class="btn btn-secondary" data-azione="excel" title="Scarica tutti i ticket con tutti i dati in un file Excel">📊 Excel</button>
+        ${mob ? '</div></details>' : ''}
         <button type="button" class="btn btn-primary" data-azione="nuovo">＋ Nuovo</button>
       </div>
-      ${_vista === 'kanban' ? kbHTML(r, righe) : `
+      ${_vista === 'schede' ? schedeHTML(r, righe, visibili) : _vista === 'kanban' ? kbHTML(r, righe) : `
       <div class="rac-scroll-top" id="rac-scroll-top"><div style="width:${totale}px"></div></div>
       <div class="rac-tabella-wrap">
         <table class="rac-tabella" style="width:${totale}px"><colgroup>${cols.map(([id, w]) => `<col data-col="${esc(id)}" style="width:${w}px">`).join('')}</colgroup><thead>${thead}</thead><tbody>${tbody}</tbody></table>
@@ -390,6 +414,8 @@ export async function renderRaccolte() {
 
   collegaEventi(cont, r);
   if (_vista === 'kanban') collegaKanban(cont, r);
+  cont.querySelectorAll('[data-trk]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); const el = _cache.find(e => e.id === a.dataset.trk); if (el) eseguiTracking(r, el); }));
+  cont.querySelectorAll('.rac-scheda').forEach(c => c.addEventListener('click', () => apriTicket(c.dataset.id)));
   cont.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click', () => {
     _vista = b.dataset.vista; try { localStorage.setItem('groviglio_rac_vista', _vista); } catch {}
     renderRaccolte();
@@ -421,6 +447,23 @@ function kbSelettore(r) {
   if (cs.length < 2) return '';
   return `<label class="rac-kb-campo">Colonne per
     <select class="form-input" id="rac-kb-campo">${cs.map(c => `<option value="${esc(c.id)}"${cur && c.id === cur.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>`;
+}
+/** Schede per telefono: una per ticket, con i campi principali e il pulsante di tracking */
+function schedeHTML(r, righe, visibili) {
+  const campiMostrati = (r.colonne || []).map(id => campo(r, id)).filter(c => c && !c.nascosto && !/^tracking$/i.test(c.nome.trim()) && c.tipo !== 'lungo').slice(0, 4);
+  const scheda = e => {
+    const chips = campiMostrati.map(c => htmlCella(c, e)).filter(h => !h.includes('rac-vuoto')).join('');
+    const t = infoTracking(r, e);
+    return `<article class="rac-scheda${e.completato ? ' chiuso' : ''}" data-id="${esc(e.id)}">
+      <div class="rac-scheda-testa"><input type="checkbox" class="rac-ok" ${e.completato ? 'checked' : ''} aria-label="Completato"><div class="rac-scheda-titolo">${esc(e.titolo || 'Senza titolo')}</div></div>
+      ${chips ? `<div class="rac-scheda-campi">${chips}</div>` : ''}
+      <div class="rac-scheda-piede"><span class="rac-m-info">Creato ${dataIt(e.createdAt)}</span>
+        ${t ? `<button type="button" class="btn btn-secondary rac-scheda-trk" data-trk="${esc(e.id)}">🔎 Traccia</button>` : ''}</div>
+    </article>`;
+  };
+  return `<div class="rac-schede">${visibili.map(scheda).join('') || `<div class="rac-vuoto-grande">${_cache.length ? 'Nessun ticket con questi filtri.' : 'Ancora nessun ticket. Premi “＋ Nuovo” per crearne uno.'}</div>`}</div>
+    <div class="rac-piede">${righe.length} ticket${righe.length > visibili.length ? ` · ne mostro ${visibili.length}` : ''}
+      ${righe.length > visibili.length ? '<button type="button" class="btn btn-secondary" data-azione="altri">Mostra altri 150</button>' : ''}</div>`;
 }
 function kbHTML(r, righe) {
   const kc = kbCampoCorrente(r);
@@ -586,6 +629,15 @@ function collegaEventi(cont, r) {
   cont.querySelector('[data-azione="nuova-raccolta"]')?.addEventListener('click', () => apriNuovaRaccolta());
   cont.querySelector('[data-azione="altri"]')?.addEventListener('click', () => { _limite += 150; renderRaccolte(); });
 
+  cont.querySelectorAll('.rac-scheda').forEach(sc => {
+    const id = sc.dataset.id, ok = sc.querySelector('.rac-ok');
+    ok.addEventListener('click', ev => ev.stopPropagation());
+    ok.addEventListener('change', async e => {
+      const v = e.target.checked, t = _cache.find(x => x.id === id)?.titolo || '';
+      if (!confermaStato(t, v)) { e.target.checked = !v; return; }
+      await impostaCompletato(id, v); renderRaccolte();
+    });
+  });
   // Righe: titolo, spunta completato, celle modificabili
   cont.querySelectorAll('tbody tr').forEach(tr => {
     const id = tr.dataset.id;
@@ -707,7 +759,9 @@ async function impostaCampo(id, c, valore) {
 /** Nuovo ticket (0.042): si apre una maschera vuota; il ticket esiste davvero solo quando premi “Crea” */
 async function nuovoTicket() {
   const r = raccolta();
-  const el = await creaElemento({ tipo: 'task', titolo: '', raccoltaId: r.id, campi: {}, diario: [], spazio: r.spazio || null, _bozza: true });
+  // I campi data chiamati «Creazione» partono da oggi (poi si possono cambiare)
+  const campi = {}; for (const c of r.campi) if (c.tipo === 'data' && /creazione/i.test(c.nome)) campi[c.id] = oggiISO();
+  const el = await creaElemento({ tipo: 'task', titolo: '', raccoltaId: r.id, campi, diario: [], spazio: r.spazio || null, _bozza: true });
   await apriTicket(el.id, true);
 }
 
@@ -1063,9 +1117,7 @@ export async function apriTicket(id, nuovo = false) {
     tit.addEventListener('input', () => tit.classList.remove('errore'));
   }
   m.querySelector('[data-azione="apri-tracking"]')?.addEventListener('click', () => {
-    const u = urlTracking(r, el);
-    if (u) window.open(u, '_blank', 'noopener');
-    else alert('Imposta il Vettore e scrivi il numero di tracking. Se il vettore non ha un link, aggiungilo in Impostazioni › Link tracking.');
+    eseguiTracking(r, el);
   });
   m.querySelector('[data-azione="agg"]').addEventListener('click', async () => {
     el.diario = [...(el.diario || []), await nuovaVoceDiario('')];
@@ -1309,22 +1361,42 @@ export async function apriLinkTracking() {
   const voci = new Map();                      // nome minuscolo → etichetta
   for (const r of _defs) for (const c of r.campi) if (c.tipo === 'selezione' && /^vettore$/i.test(c.nome.trim())) c.opzioni.forEach(o => voci.set(o.label.trim().toLowerCase(), o.label));
   for (const k of Object.keys(_trk)) if (!voci.has(k) && !['bartolini', 'poste italiane'].includes(k)) voci.set(k, k.toUpperCase());
+  // Verifica: ticket aperti con un numero di tracking che non producono nessun link, e perché
+  const problemi = { senzaVettore: [], vettoreSconosciuto: new Map(), ok: 0 };
+  for (const e of await getElementiTutti()) {
+    const r = _defs.find(d => d.id === e.raccoltaId); if (!r || e.completato) continue;
+    const ct = r.campi.find(c => /^tracking$/i.test(c.nome.trim())), cv = r.campi.find(c => c.tipo === 'selezione' && /^vettore$/i.test(c.nome.trim()));
+    const num = ct ? String(e.campi?.[ct.id] ?? '').trim() : ''; if (!num) continue;
+    if (!cv) { problemi.senzaVettore.push(e.titolo); continue; }
+    const nome = (cv.opzioni.find(o => o.id === e.campi?.[cv.id])?.label || '').trim();
+    if (!nome) { problemi.senzaVettore.push(e.titolo); continue; }
+    if (infoTracking(r, e)) problemi.ok++; else problemi.vettoreSconosciuto.set(nome, (problemi.vettoreSconosciuto.get(nome) || 0) + 1);
+  }
+  const verifica = `<div class="rac-m-info" style="padding:10px;border:1px solid var(--border);border-radius:10px">
+    <strong>Verifica dei ticket aperti con un numero di tracking</strong><br>
+    ✅ ${problemi.ok} con il pulsante Traccia · ⚠️ ${problemi.senzaVettore.length} senza Vettore scelto${problemi.senzaVettore.length ? ` (es. ${problemi.senzaVettore.slice(0, 3).map(t => '“' + esc(t) + '”').join(', ')})` : ''}
+    ${[...problemi.vettoreSconosciuto].map(([n, q]) => `<br>⚠️ ${q} con vettore “${esc(n)}” senza link: aggiungilo qui sotto`).join('')}</div>`;
   const m = creaOverlay('rac-modale-campi');
   m.innerHTML = `
     <div class="rac-m-testa"><strong class="rac-m-titolo-fisso">🔎 Link tracking per vettore</strong>
       <button type="button" class="btn btn-ghost" data-azione="chiudi">✕</button></div>
     <div class="rac-m-corpo">
+      ${verifica}
       <div class="rac-m-info">Nell'indirizzo scrivi <code>{tracking}</code> dove va il numero di spedizione. Nei ticket il numero diventa un link cliccabile e compare il pulsante “Apri tracking”. Lascia vuoto per non avere il link.</div>
       ${[...voci].map(([k, nome]) => `<div class="rac-campo-riga"><label class="rac-f-nome">${esc(nome)}</label>
-        <input class="form-input" data-vk="${esc(k)}" placeholder="https://…{tracking}" value="${esc(_trk[k] || '')}"></div>`).join('')}
+        <input class="form-input" data-vk="${esc(k)}" placeholder="https://…{tracking}" value="${esc(_trk[k] || '')}">
+        <select class="form-select" data-vm="${esc(k)}" title="Cosa fa il pulsante Traccia" style="margin-top:6px">
+          ${[['apri', 'Apri il link'], ['copia-apri', 'Copia il numero e apri il link'], ['copia', 'Solo copia il numero']].map(([v, l]) => `<option value="${v}" ${(_modi[k] || 'apri') === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select></div>`).join('')}
       <div class="rac-m-info"><button type="button" class="btn btn-primary" data-azione="salva-trk">Salva</button></div>
     </div>`;
   m.querySelector('[data-azione="chiudi"]').addEventListener('click', chiudiOverlay);
   m.querySelector('[data-azione="salva-trk"]').addEventListener('click', async () => {
     const nuovo = {};
     m.querySelectorAll('[data-vk]').forEach(i => { nuovo[i.dataset.vk] = i.value.trim(); });
-    await setImpostazione('trackingLink', nuovo);
-    _trk = nuovo; chiudiOverlay();
+    const modi = {}; m.querySelectorAll('[data-vm]').forEach(s => { modi[s.dataset.vm] = s.value; });
+    await setImpostazione('trackingLink', nuovo); await setImpostazione('trackingModo', modi);
+    _trk = nuovo; _modi = modi; chiudiOverlay();
   });
 }
 

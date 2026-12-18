@@ -213,15 +213,24 @@ export async function navigaA(vista) {
    VISTA ELENCO
 ═══════════════════════════════════════════════════════════ */
 async function renderElenco() {
-  let elementi = await getElementiFiltrati();
   const container = document.getElementById('cards-container');
   if (!container) return;
+  // Dati sempre freschi: dopo molte ore l'elenco in memoria può essere vecchio o incompleto
+  try { stato.elementi = await getElementi(); } catch (err) { log('Elenco: lettura dati non riuscita: ' + err.message, 'errore'); }
+  let elementi = [];
+  try { elementi = await getElementiFiltrati(); }
+  catch (err) {
+    log('Elenco: errore nei filtri: ' + err.message, 'errore');
+    stato.filtri.query = ''; stato.filtri.tipo = ''; stato.filtri.priorita = '';
+    try { elementi = await getElementiFiltrati(); } catch { elementi = []; }
+  }
 
   if (!elementi.length) {
     container.innerHTML = `
       <div class="empty-state">
         <div class="empty-state-icon">🗂️</div>
         <div class="empty-state-title">Nessun elemento trovato</div>
+        <button class="btn btn-secondary" onclick="window.UI.navigaA('elenco')">↻ Ricarica</button>
         <div class="empty-state-sub">
           ${stato.filtri.query || stato.filtri.tipo ?
             'Prova a modificare i filtri di ricerca.' :
@@ -247,7 +256,7 @@ async function renderElenco() {
       <button type="button" class="elenco-gruppo-testa" aria-expanded="${!chiuso}">
         <span class="elenco-freccia">${chiuso ? '▸' : '▾'}</span><span>${ico} ${nome}</span><span class="elenco-conta">${lista.length}</span>
       </button>
-      <div class="card-grid"${chiuso ? ' hidden' : ''}>${lista.map(el => cardHTML(el)).join('')}</div>
+      <div class="card-grid"${chiuso ? ' hidden' : ''}>${lista.map(el => { try { return cardHTML(el); } catch (err) { log('Elenco: elemento saltato (' + (el.titolo || el.id) + '): ' + err.message, 'errore'); return ''; } }).join('')}</div>
     </section>`;
   }).join('');
   container.querySelectorAll('.elenco-gruppo-testa').forEach(b => b.addEventListener('click', () => {
@@ -302,7 +311,7 @@ function cardHTML(el) {
       ${el.completato ? '✓' : ''}
     </div>` : '';
 
-  const tagsHTML = el.tag.slice(0, 3)
+  const tagsHTML = (el.tag || []).slice(0, 3)
     .map(t => `<span class="tag">#${t}</span>`)
     .join('');
 
@@ -345,9 +354,9 @@ async function getElementiFiltrati() {
   if (stato.filtri.query) {
     const q = stato.filtri.query.toLowerCase();
     elementi = elementi.filter(e =>
-      e.titolo.toLowerCase().includes(q) ||
-      e.descrizione.toLowerCase().includes(q) ||
-      e.tag.some(t => t.toLowerCase().includes(q))
+      String(e.titolo || '').toLowerCase().includes(q) ||
+      String(e.descrizione || '').toLowerCase().includes(q) ||
+      (e.tag || []).some(t => String(t).toLowerCase().includes(q))
     );
   }
 

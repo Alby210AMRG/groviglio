@@ -3791,3 +3791,26 @@ a.gv-btn.gv-morto::after { content: '✕'; }
 .gr-riga{ padding:10px 0; border-bottom:1px solid var(--border, rgba(128,128,128,.25)); }
 .gr-nome{ margin-bottom:6px; }
 .gr-sel{ width:100%; }
+
+/* ===== 0.051 – ticket su telefono: schede e menu ⋯ ===== */
+.rac-schede { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.rac-scheda { background: var(--bg-card, var(--bg-secondary)); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+.rac-scheda:active { background: var(--surface-hover, rgba(128,128,128,.12)); }
+.rac-scheda.chiuso { opacity: .6; }
+.rac-scheda.chiuso .rac-scheda-titolo { text-decoration: line-through; }
+.rac-scheda-testa { display: flex; align-items: flex-start; gap: 10px; }
+.rac-scheda-testa .rac-ok { width: 22px; height: 22px; margin-top: 1px; flex-shrink: 0; }
+.rac-scheda-titolo { font-weight: 600; font-size: .98rem; line-height: 1.3; word-break: break-word; }
+.rac-scheda-campi { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rac-scheda-piede { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rac-scheda-trk { padding: 8px 14px; font-weight: 600; }
+.rac-altro { position: relative; }
+.rac-altro > summary { list-style: none; cursor: pointer; }
+.rac-altro > summary::-webkit-details-marker { display: none; }
+.rac-altro-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 220px; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--bg-card, var(--bg-secondary)); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.rac-altro-menu .btn, .rac-altro-menu summary { width: 100%; justify-content: flex-start; }
+@media (max-width: 768px) {
+  .rac-barra { gap: 6px; }
+  .rac-wrap .rac-cerca { flex: 1 1 100%; order: 5; }
+}
+.rac-schede { padding-bottom: 84px; }
