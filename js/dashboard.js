@@ -168,7 +168,7 @@ export async function renderDashboard() {
   container.querySelectorAll('[data-bucket]').forEach(b =>
     b.addEventListener('click', () => { _bucket = b.dataset.bucket; _scrollAElenco = true; renderDashboard(); }));
   container.querySelectorAll('[data-tipo]').forEach(b =>
-    b.addEventListener('click', () => { _tipo = b.dataset.tipo; renderDashboard(); }));
+    b.addEventListener('click', () => { _tipo = b.dataset.tipo; _scrollAElenco = true; renderDashboard(); }));
   container.querySelectorAll('[data-id]').forEach(b =>
     b.addEventListener('click', async () => b.dataset.k ? (await import('./calendario.js')).apriVoce(b.dataset.id, b.dataset.k) : _callbacks.onApri?.(b.dataset.id)));
 }
