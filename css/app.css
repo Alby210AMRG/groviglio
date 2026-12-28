@@ -3814,3 +3814,7 @@ a.gv-btn.gv-morto::after { content: '✕'; }
   .rac-wrap .rac-cerca { flex: 1 1 100%; order: 5; }
 }
 .rac-schede { padding-bottom: 84px; }
+
+/* 0.052 – dashboard: pulsante per tornare ai blocchi (solo telefono) */
+.dash-su { display: none; margin-left: auto; background: transparent; border: 1px solid var(--border); color: var(--text-muted); border-radius: 99px; padding: 3px 10px; font-size: .72rem; cursor: pointer; }
+@media (max-width: 768px) { .dash-su { display: inline-block; } .dash-lista-titolo { display: flex; align-items: center; gap: 8px; } .dash-lista { scroll-margin-top: 8px; padding-bottom: 90px; } }

@@ -1,5 +1,5 @@
 {
-  "version": "0.051",
-  "date": "2026-12-18",
-  "changelog": "Ticket su telefono a schede; tracking con modalità per vettore (BRT copia e apri MyBRT); Elenco più robusto; Procedure in Appunti e progetti; Creazione precompilata."
+  "version": "0.052",
+  "date": "2026-12-28",
+  "changelog": "Dashboard su telefono: toccando un blocco l'elenco viene portato in vista."
 }

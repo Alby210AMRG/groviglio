@@ -5,6 +5,9 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.052
+- **Dashboard su telefono:** toccando un blocco (Scaduti, Oggi, Prossimi 7 gg…) l'elenco si porta in vista invece di restare in fondo alla pagina; c'è anche il pulsante «↑ Blocchi» per tornare in alto.
+
 ## 0.051
 - **Ticket su telefono:** nuova vista «Schede» (predefinita su mobile) con titolo, campi principali e pulsante «🔎 Traccia»; le azioni rare (Colonne, Campi, Excel…) stanno nel menu «⋯».
 - **Link tracking per vettore:** per ogni vettore scegli se aprire il link, copiare il numero e aprire il link, o solo copiare il numero. BRT parte su «copia e apri MyBRT» (la ricerca pubblica non trova i numeri di Amazon/SendCloud). Nella stessa finestra c'è la verifica dei ticket senza link.

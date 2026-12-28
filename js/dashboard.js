@@ -61,6 +61,7 @@ const TIPI = [
 ];
 
 /* ─── Render ──────────────────────────────────────────────── */
+let _scrollAElenco = false;
 export async function renderDashboard() {
   const container = document.getElementById('dashboard-container');
   if (!container) return;
@@ -151,7 +152,8 @@ export async function renderDashboard() {
       <div class="dash-chips">${chips}</div>
       <div class="dash-lista">
         <div class="dash-lista-titolo">${BUCKET[_bucket].icona} ${BUCKET[_bucket].label}
-          <span class="dash-lista-n">${gruppi[_bucket].length}</span></div>
+          <span class="dash-lista-n">${gruppi[_bucket].length}</span>
+          <button type="button" class="dash-su" aria-label="Torna ai blocchi">↑ Blocchi</button></div>
         ${righe || `<div class="dash-vuoto">${vuoto}</div>`}
       </div>
       <div class="dash-dati" id="dash-dati"></div>
@@ -159,8 +161,12 @@ export async function renderDashboard() {
   caricaDimensioni(container.querySelector('#dash-dati'));
   aggiornaStatoSync();
 
+  // Su telefono l'elenco sta sotto i blocchi (fuori schermo): dopo un tocco lo porto in vista
+  const portaInVista = () => { const l = container.querySelector('.dash-lista'); if (l && window.matchMedia('(max-width: 768px)').matches) { const sc = l.closest('.main-content, #main-content, .view') || null; l.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+  if (_scrollAElenco) { _scrollAElenco = false; requestAnimationFrame(() => requestAnimationFrame(portaInVista)); }
+  container.querySelector('.dash-su')?.addEventListener('click', () => container.querySelector('.dash-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   container.querySelectorAll('[data-bucket]').forEach(b =>
-    b.addEventListener('click', () => { _bucket = b.dataset.bucket; renderDashboard(); }));
+    b.addEventListener('click', () => { _bucket = b.dataset.bucket; _scrollAElenco = true; renderDashboard(); }));
   container.querySelectorAll('[data-tipo]').forEach(b =>
     b.addEventListener('click', () => { _tipo = b.dataset.tipo; renderDashboard(); }));
   container.querySelectorAll('[data-id]').forEach(b =>
