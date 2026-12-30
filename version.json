@@ -1,5 +1,5 @@
 {
-  "version": "0.052",
-  "date": "2026-12-28",
-  "changelog": "Dashboard su telefono: toccando un blocco l'elenco viene portato in vista."
+  "version": "0.053",
+  "date": "2026-12-30",
+  "changelog": "Calendario: scheda del giorno; dashboard con macroprogetto/progetto; Entro il visibile nel ticket; configuratore Campi e valori; Impostazioni ridisegnate; Creazione di nuovo nascosta."
 }

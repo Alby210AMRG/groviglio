@@ -5,6 +5,14 @@ Formato: `[versione] – data – descrizione`
 
 ---
 
+## 0.053
+- **Calendario:** toccando un giorno si apre la scheda del giorno con tutte le voci (ognuna a tendina, con «Apri» o «Modifica») e il pulsante «＋ Nuovo evento».
+- **Dashboard:** sotto ogni elemento compare «🏛️ Macroprogetto › 📁 Progetto», anche quello ereditato dalla raccolta per i ticket.
+- **Ticket:** «Entro il» è sempre visibile sotto il titolo (rosso se scaduto, giallo se oggi) e si cambia con un tocco.
+- **Impostazioni → Campi e valori:** rinomina, unisci, elimina e aggiungi i valori dei campi a scelta (Vettore/Corriere, Stato…), con riepilogo e copia di sicurezza prima di unire o eliminare.
+- **Impostazioni** ridisegnate: schede chiare con titolo leggibile e riepilogo a destra; su telefono il riepilogo va sotto il titolo.
+- Il campo «Creazione» (arrivato da AnyType) torna nascosto: la data ufficiale è «Creato il…».
+
 ## 0.052
 - **Dashboard su telefono:** toccando un blocco (Scaduti, Oggi, Prossimi 7 gg…) l'elenco si porta in vista invece di restare in fondo alla pagina; c'è anche il pulsante «↑ Blocchi» per tornare in alto.
 

@@ -127,7 +127,31 @@ export async function renderCalendario() {
   box.querySelector('[data-cal="nuovo"]').onclick = () => modaleEvento(null, oggi);
   box.querySelector('[data-cal="csv"]').onclick = importaCsv;
   box.querySelectorAll('.cal-chip').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); apriVoce(b.dataset.id, b.dataset.k); }));
-  box.querySelectorAll('.cal-cella').forEach(c => c.addEventListener('click', e => { if (e.target.closest('.cal-chip')) return; modaleEvento(null, c.dataset.giorno); }));
+  box.querySelectorAll('.cal-cella').forEach(c => c.addEventListener('click', e => { if (e.target.closest('.cal-chip')) return; apriGiorno(c.dataset.giorno); }));
+}
+
+/** Scheda del giorno: tutte le voci (ognuna a tendina) e il pulsante per aggiungere un evento */
+function apriGiorno(giorno) {
+  document.getElementById('cal-giorno-ov')?.remove();
+  const lista = voci(giorno, giorno).filter(v => v.data === giorno);
+  const ov = document.createElement('div'); ov.id = 'cal-giorno-ov'; ov.className = 'rac-overlay';
+  const titolo = new Date(giorno + 'T12:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const nomi = { ticket: 'Ticket', compleanno: 'Compleanno', evento: 'Evento', task: 'Task', progetto: 'Progetto', nota: 'Nota' };
+  ov.innerHTML = `<div class="rac-modale cal-giorno-modale" role="dialog" aria-modal="true" style="max-width:520px">
+    <div class="rac-m-testa"><strong style="font-size:1.05rem;flex:1;text-transform:capitalize">${esc(titolo)}</strong><button type="button" class="btn btn-ghost" data-x>✕</button></div>
+    <div class="rac-m-corpo">
+      ${lista.length ? lista.map((v, i) => `<details class="cal-voce"${lista.length === 1 ? ' open' : ''}>
+          <summary><span class="cal-voce-ico">${ICONE[v.k] || '•'}</span><span class="cal-voce-tit${v.scaduto ? ' cal-scaduto' : ''}">${esc(v.titolo)}</span><span class="cal-voce-tipo">${nomi[v.k] || v.k}</span></summary>
+          <div class="cal-voce-corpo">${v.dettaglio ? `<div>${esc(v.dettaglio)}</div>` : ''}<button type="button" class="btn btn-secondary" data-apri="${i}">${v.k === 'evento' || v.k === 'compleanno' ? '✏️ Modifica' : '↗ Apri'}</button></div>
+        </details>`).join('') : '<div class="rac-m-info">Niente in programma in questo giorno.</div>'}
+    </div>
+    <div class="rac-m-piede"><span class="rac-m-info">${lista.length} ${lista.length === 1 ? 'voce' : 'voci'}</span><span style="flex:1"></span><button type="button" class="btn btn-primary" data-nuovo>＋ Nuovo evento</button></div></div>`;
+  document.body.appendChild(ov);
+  const chiudi = () => ov.remove();
+  ov.addEventListener('mousedown', e => { if (e.target === ov) chiudi(); });
+  ov.querySelector('[data-x]').onclick = chiudi;
+  ov.querySelector('[data-nuovo]').onclick = () => { chiudi(); modaleEvento(null, giorno); };
+  ov.querySelectorAll('[data-apri]').forEach(b => b.onclick = () => { const v = lista[+b.dataset.apri]; chiudi(); apriVoce(v.id, v.k); });
 }
 
 export async function apriVoce(id, k) {

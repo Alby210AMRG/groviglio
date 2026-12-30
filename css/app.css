@@ -3818,3 +3818,60 @@ a.gv-btn.gv-morto::after { content: '✕'; }
 /* 0.052 – dashboard: pulsante per tornare ai blocchi (solo telefono) */
 .dash-su { display: none; margin-left: auto; background: transparent; border: 1px solid var(--border); color: var(--text-muted); border-radius: 99px; padding: 3px 10px; font-size: .72rem; cursor: pointer; }
 @media (max-width: 768px) { .dash-su { display: inline-block; } .dash-lista-titolo { display: flex; align-items: center; gap: 8px; } .dash-lista { scroll-margin-top: 8px; padding-bottom: 90px; } }
+
+/* ===== 0.053 – scheda del giorno nel calendario ===== */
+.cal-voce { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px; background: var(--bg-card, var(--bg-secondary)); }
+.cal-voce > summary { display: flex; align-items: center; gap: 10px; padding: 11px 12px; cursor: pointer; list-style: none; }
+.cal-voce > summary::-webkit-details-marker { display: none; }
+.cal-voce > summary::after { content: '▾'; margin-left: 4px; color: var(--text-muted); transition: transform .15s; }
+.cal-voce[open] > summary::after { transform: rotate(180deg); }
+.cal-voce-tit { flex: 1; min-width: 0; font-weight: 600; word-break: break-word; }
+.cal-voce-tipo { font-size: .7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.cal-voce-corpo { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; font-size: .85rem; color: var(--text-secondary, var(--text-primary)); }
+@media (max-width: 768px) { .cal-giorno-modale { max-height: 88vh; } }
+.dash-riga-prog { display: block; font-size: .72rem; color: var(--accent-blue, var(--text-muted)); margin-top: 2px; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* «Entro il» sempre visibile nel ticket */
+.rac-evidenza { margin: 0 0 12px; }
+.rac-ev-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--bg-card, var(--bg-secondary)); font-size: .85rem; font-weight: 600; cursor: pointer; }
+.rac-ev-chip input { background: transparent; border: 0; color: inherit; font: inherit; padding: 0; min-width: 0; }
+.rac-ev-chip.scaduta { border-color: #e04860; color: #e04860; background: rgba(224,72,96,.1); }
+.rac-ev-chip.oggi { border-color: #f59e0b; color: #f59e0b; background: rgba(245,158,11,.1); }
+.rac-ev-chip.vuota { opacity: .7; font-weight: 500; }
+
+/* Configuratore campi e valori */
+.vl-riga { display: grid; grid-template-columns: 1fr 34px 130px 38px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.vl-n { text-align: center; font-size: .78rem; color: var(--text-muted); background: rgba(128,128,128,.14); border-radius: 99px; padding: 2px 0; }
+@media (max-width: 520px) { .vl-riga { grid-template-columns: 1fr 34px 38px; } .vl-riga .vl-unisci { grid-column: 1 / -1; } }
+
+/* ===== 0.053 – Impostazioni: schede chiare, titolo leggibile, riepilogo a destra ===== */
+.settings-view { max-width: 1040px; }
+.settings-section { border-radius: 14px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.settings-section-title {
+  display: flex; align-items: center; gap: 12px;
+  padding: 18px 20px; font-size: 1rem; font-weight: 600; letter-spacing: 0; text-transform: none;
+  color: var(--text-primary); background: transparent; border-bottom: 0;
+}
+.settings-section-title[data-accordion]::after { content: none; }
+.settings-section-title[data-accordion]::before {
+  content: '›'; font-size: 1.35rem; line-height: 1; color: var(--text-muted); width: 14px; text-align: center;
+  transition: transform var(--transition); transform: rotate(90deg); flex-shrink: 0;
+}
+.settings-section-title[data-accordion].acc-closed::before { transform: none; }
+.settings-section-title[data-accordion] { padding-right: 20px; }
+.settings-section-title[data-accordion]:not(.acc-closed) { border-bottom: 1px solid var(--border); }
+.settings-section-title .set-sub { margin-left: auto; font-size: .82rem; font-weight: 400; color: var(--text-muted); text-align: right; }
+.settings-item-label { font-size: .98rem; }
+.settings-item-desc { font-size: .86rem; line-height: 1.45; }
+.settings-pericolo .settings-section-title { color: var(--danger); }
+@media (max-width: 768px) {
+  .settings-view { padding: 14px 12px 90px; }
+  .settings-section-title { padding: 16px 14px; font-size: 1rem; flex-wrap: wrap; row-gap: 2px; }
+  .settings-section-title .set-sub { display: block; flex: 0 0 100%; margin-left: 26px; text-align: left; font-size: .78rem; }
+}
+@media (max-width: 768px) {
+  .settings-section-title { display: block; }
+  .settings-section-title[data-accordion]::before { display: inline-block; margin-right: 10px; vertical-align: -1px; }
+  .settings-section-title .set-sub { margin-top: 2px; }
+}
+body:has(.rac-overlay) .tic-fab { display: none; }

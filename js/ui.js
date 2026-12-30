@@ -2089,6 +2089,15 @@ async function renderImpostazioni() {
         </div>
 
         <div class="settings-item">
+          <div class="settings-item-icon">🧩</div>
+          <div class="settings-item-info">
+            <div class="settings-item-label">Campi e valori</div>
+            <div class="settings-item-desc">Correggi, unisci o elimina i valori dei campi a scelta (Vettore/Corriere, Stato, Priorità…) con la copia di sicurezza</div>
+          </div>
+          <div class="settings-item-ctrl"><button class="btn btn-secondary" id="btn-valori">🧩 Apri</button></div>
+        </div>
+
+        <div class="settings-item">
           <div class="settings-item-icon">🏛️</div>
           <div class="settings-item-info">
             <div class="settings-item-label">Raccolte e progetti</div>
@@ -2382,6 +2391,9 @@ function initAccordion() {
     const key     = header.dataset.accordion;
     const section = header.closest('.settings-section');
     if (!section) return;
+    // Titolo in chiaro + riga di riepilogo a destra (stile gestionale)
+    const SOTTO = { aspetto: 'Tema, carattere, logo, Tic', ai: 'Assistente e chiavi', backup: 'Copie e ripristino', firebase: 'Account e condivisione', ticket: 'Raccolte, campi, import, export', obsolete: 'AnyType', pericolo: 'Cancellazioni e reset', registro: 'Registro e diagnosi', help: 'Guida rapida', info: 'Versione e novità' };
+    if (SOTTO[key] && !header.querySelector('.set-sub')) header.insertAdjacentHTML('beforeend', `<span class="set-sub">${SOTTO[key]}</span>`);
 
     // Target: TUTTI i figli della section tranne il titolo stesso
     // Funziona indipendentemente dalla struttura interna (settings-item, divs, ecc.)
@@ -2638,6 +2650,7 @@ function setupImpostazioniListeners() {
   });
   document.getElementById('btn-chiavi-esporta')?.addEventListener('click', async () => { (await import('./logger.js')).log('Esportazione chiavi API cifrate (nessun valore nel registro)', 'backup'); (await import('./cifratura.js')).esportaChiaviCifrate(); });
   document.getElementById('btn-chiavi-importa')?.addEventListener('click', async () => { (await import('./logger.js')).log('Importazione chiavi API cifrate', 'import'); (await import('./cifratura.js')).importaChiaviCifrate(); });
+  document.getElementById('btn-valori')?.addEventListener('click', async () => (await import('./raccolte.js')).apriConfiguratoreValori());
   document.getElementById('btn-racc-prog')?.addEventListener('click', () => apriRaccolteProgetti());
   disegnaSpunte(document.getElementById('set-mostra'));
   document.getElementById('btn-trk')?.addEventListener('click', async () => (await import('./raccolte.js')).apriLinkTracking());

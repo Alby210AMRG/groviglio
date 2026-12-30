@@ -131,9 +131,10 @@ async function caricaDefs() {
   }
   /* 0.042: “Creazione” è la data di creazione di Anytype e nei ticket nuovi restava vuota (c'è già “Creato”, che si compila da sola):
      la nascondo anche dove era stata mostrata, una volta sola per raccolta (da ⚙️ Campi si può rimostrare) */
-  for (const r of _defs) if (!r.nascostoCreazione) {
+  /* 0.053: la 0.051 l'aveva precompilata per errore (duplicava “Creato”): la nascondo di nuovo, una volta sola */
+  for (const r of _defs) if (!r.nascostoCreazione2) {
     for (const c of r.campi) if (!c.nascosto && /^(data\s+)?(di\s+)?creazione(\s+ticket)?$/i.test(c.nome.trim())) { c.nascosto = true; r.colonne = (r.colonne || []).filter(id => id !== c.id); }
-    r.nascostoCreazione = true; pulito = true;
+    r.nascostoCreazione = true; r.nascostoCreazione2 = true; pulito = true;
   }
   if (pulito) await salvaDefs();
   _trk = { ...TRACKING_BASE, ...((await getImpostazione('trackingLink', null)) || {}) };
@@ -759,8 +760,7 @@ async function impostaCampo(id, c, valore) {
 /** Nuovo ticket (0.042): si apre una maschera vuota; il ticket esiste davvero solo quando premi “Crea” */
 async function nuovoTicket() {
   const r = raccolta();
-  // I campi data chiamati «Creazione» partono da oggi (poi si possono cambiare)
-  const campi = {}; for (const c of r.campi) if (c.tipo === 'data' && /creazione/i.test(c.nome)) campi[c.id] = oggiISO();
+  const campi = {};
   const el = await creaElemento({ tipo: 'task', titolo: '', raccoltaId: r.id, campi, diario: [], spazio: r.spazio || null, _bozza: true });
   await apriTicket(el.id, true);
 }
@@ -929,6 +929,15 @@ export async function apriTicket(id, nuovo = false) {
       <button type="button" class="btn btn-ghost" data-azione="chiudi" aria-label="Chiudi">✕</button>
     </div>
     <div class="rac-m-corpo">
+      ${(() => {
+        // «Entro il» sempre in vista sotto il titolo (prima era visibile solo aprendo i dettagli)
+        const cs = nuovo ? null : r.campi.find(c => c.scadenza && c.tipo === 'data');
+        if (!cs) return '';
+        const v = String(el.campi?.[cs.id] || '').split('T')[0], ogg = oggiISO();
+        const cls = !v ? 'vuota' : (!el.completato && v < ogg) ? 'scaduta' : (!el.completato && v === ogg) ? 'oggi' : '';
+        return `<div class="rac-evidenza"><label class="rac-ev-chip ${cls}">📅 <span>${esc(cs.nome)}</span>
+          <input type="date" id="rac-ev-data" value="${esc(v)}" aria-label="${esc(cs.nome)}"></label></div>`;
+      })()}
       <details class="rac-dettagli" id="rac-dettagli" ${nuovo ? 'open' : ''}>
         <summary>🗂️ Dettagli del ticket</summary>
         <div class="rac-campi">${r.campi.filter(c => !c.nascosto).map(disegnaCampo).join('')}</div>
@@ -1145,6 +1154,10 @@ export async function apriTicket(id, nuovo = false) {
     chiudiOverlay();
   });
   m.querySelector('[data-azione="sposta"]')?.addEventListener('click', () => apriSposta(el, r));
+  m.querySelector('#rac-ev-data')?.addEventListener('change', async e => {
+    const cs = r.campi.find(c => c.scadenza && c.tipo === 'data'); if (!cs) return;
+    await impostaCampo(el.id, cs, e.target.value || null); rinfresca();
+  });
   m.querySelector('#rac-titolo').addEventListener('change', async e => {
     const nuovoTit = e.target.value.trim() || 'Senza titolo';
     if (!nuovo && nuovoTit !== el.titolo) {          // rinomina di un ticket esistente: stesso controllo dei doppioni
@@ -1529,4 +1542,77 @@ export async function applicaStatoBlocco() {
   segnalaModificati(ids);
   log(`Stato in blocco: ${n} ticket aggiornati`, 'modifica');
   return n;
+}
+
+/* ─── Configuratore «Campi e valori» (0.053) ─────────────────
+   Per ogni campo a scelta (Vettore, Stato, Priorità…) mostra i valori con quanti ticket li usano e permette di
+   rinominare, unire (i ticket passano all'altro valore), eliminare e aggiungere. Prima di ogni modifica fa una copia di sicurezza. */
+export async function apriConfiguratoreValori(raccoltaId, campoId) {
+  await caricaDefs();
+  if (!_defs.length) { alert('Non hai ancora nessuna raccolta di ticket.'); return; }
+  let r = _defs.find(d => d.id === raccoltaId) || _defs[0];
+  let cp = r.campi.find(c => c.id === campoId && c.tipo === 'selezione') || r.campi.find(c => c.tipo === 'selezione' && /vettore|corriere/i.test(c.nome)) || r.campi.find(c => c.tipo === 'selezione');
+  const m = creaOverlay('rac-modale-campi');
+  const disegna = async () => {
+    const ticket = (await getElementiTutti()).filter(e => e.raccoltaId === r.id);
+    const campiSel = r.campi.filter(c => c.tipo === 'selezione');
+    if (!cp || !campiSel.includes(cp)) cp = campiSel[0] || null;
+    const uso = {}; if (cp) for (const t of ticket) { const v = t.campi?.[cp.id]; if (v) uso[v] = (uso[v] || 0) + 1; }
+    const senza = cp ? ticket.filter(t => !t.campi?.[cp.id]).length : 0;
+    m.innerHTML = `<div class="rac-m-testa"><strong class="rac-m-titolo-fisso">🧩 Campi e valori</strong><button type="button" class="btn btn-ghost" data-x>✕</button></div>
+      <div class="rac-m-corpo">
+        <div class="rac-m-info" style="margin-top:0">Pulisci i valori dei campi a scelta: correggi i nomi scritti male, unisci i doppioni e togli quelli che non servono. Prima di ogni modifica viene fatta una copia di sicurezza.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+          <select class="form-select" id="vl-racc" style="flex:1;min-width:140px">${_defs.map(d => `<option value="${esc(d.id)}" ${d.id === r.id ? 'selected' : ''}>${esc(d.icona || '🎫')} ${esc(d.nome)}</option>`).join('')}</select>
+          <select class="form-select" id="vl-campo" style="flex:1;min-width:140px">${campiSel.map(c => `<option value="${esc(c.id)}" ${cp && c.id === cp.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('') || '<option>— nessun campo a scelta —</option>'}</select></div>
+        ${cp ? `<div class="vl-lista">${cp.opzioni.map(o => `<div class="vl-riga" data-o="${esc(o.id)}">
+            <input class="form-input vl-nome" value="${esc(o.label)}" aria-label="Nome del valore">
+            <span class="vl-n" title="Ticket che usano questo valore">${uso[o.id] || 0}</span>
+            <select class="form-select vl-unisci" title="Unisci a un altro valore"><option value="">Unisci a…</option>${cp.opzioni.filter(x => x.id !== o.id).map(x => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join('')}</select>
+            <button type="button" class="btn btn-ghost vl-del" title="Elimina il valore">🗑️</button></div>`).join('') || '<div class="rac-m-info">Nessun valore: aggiungine uno.</div>'}</div>
+          <div style="display:flex;gap:8px;margin-top:10px"><input class="form-input" id="vl-nuovo" placeholder="Nuovo valore…" style="flex:1"><button type="button" class="btn btn-secondary" id="vl-aggiungi">＋ Aggiungi</button></div>
+          ${senza ? `<div class="rac-m-info" style="margin-top:8px">${senza} ticket di questa raccolta non hanno nessun valore in “${esc(cp.nome)}”.</div>` : ''}` : ''}
+      </div>
+      <div class="rac-m-piede"><span class="rac-m-info" id="vl-esito"></span><span style="flex:1"></span><button type="button" class="btn btn-secondary" data-x>Chiudi</button></div>`;
+    m.querySelectorAll('[data-x]').forEach(b => b.onclick = chiudiOverlay);
+    m.querySelector('#vl-racc').onchange = e => { r = _defs.find(d => d.id === e.target.value); cp = null; disegna(); };
+    m.querySelector('#vl-campo').onchange = e => { cp = r.campi.find(c => c.id === e.target.value); disegna(); };
+    if (!cp) return;
+    const esito = t => { const x = m.querySelector('#vl-esito'); if (x) x.textContent = t; };
+    const copia = async () => { try { const b = await import('./backup.js'); await b.backupAutomaticoOra(); } catch (_) { /* senza cartella di backup la copia locale non è disponibile: si procede comunque con la conferma */ } };
+    const ticketCon = id => ticket.filter(t => t.campi?.[cp.id] === id);
+    m.querySelectorAll('.vl-riga').forEach(riga => {
+      const oid = riga.dataset.o, op = cp.opzioni.find(x => x.id === oid);
+      riga.querySelector('.vl-nome').addEventListener('change', async e => {
+        const nome = e.target.value.trim(); if (!nome) { e.target.value = op.label; return; }
+        const gemello = cp.opzioni.find(x => x.id !== oid && x.label.trim().toLowerCase() === nome.toLowerCase());
+        if (gemello) { e.target.value = op.label; alert(`Esiste già «${gemello.label}»: usa «Unisci a…» per riunire i due valori.`); return; }
+        op.label = nome; await salvaDefs(); esito('✅ Rinominato'); document.dispatchEvent(new CustomEvent('storico-cambiato'));
+      });
+      riga.querySelector('.vl-unisci').addEventListener('change', async e => {
+        const dest = cp.opzioni.find(x => x.id === e.target.value); if (!dest) return;
+        const t = ticketCon(oid);
+        if (!confirm(`Unire «${op.label}» in «${dest.label}»?\n\n${t.length} ticket passeranno da «${op.label}» a «${dest.label}» e «${op.label}» sparirà dall'elenco.`)) { e.target.value = ''; return; }
+        await copia();
+        for (const x of t) await aggiornaElemento(x.id, { campi: { ...(x.campi || {}), [cp.id]: dest.id } });
+        cp.opzioni = cp.opzioni.filter(x => x.id !== oid); await salvaDefs();
+        document.dispatchEvent(new CustomEvent('storico-cambiato')); await disegna(); esito(`✅ Uniti: ${t.length} ticket spostati`);
+      });
+      riga.querySelector('.vl-del').addEventListener('click', async () => {
+        const t = ticketCon(oid);
+        if (!confirm(`Eliminare «${op.label}»?${t.length ? `\n\n${t.length} ticket lo usano: resteranno senza valore in “${cp.nome}”.` : ''}`)) return;
+        await copia();
+        for (const x of t) { const c2 = { ...(x.campi || {}) }; delete c2[cp.id]; await aggiornaElemento(x.id, { campi: c2 }); }
+        cp.opzioni = cp.opzioni.filter(x => x.id !== oid); await salvaDefs();
+        document.dispatchEvent(new CustomEvent('storico-cambiato')); await disegna(); esito('✅ Eliminato');
+      });
+    });
+    m.querySelector('#vl-aggiungi').onclick = async () => {
+      const inp = m.querySelector('#vl-nuovo'), nome = inp.value.trim(); if (!nome) return;
+      if (cp.opzioni.some(x => x.label.trim().toLowerCase() === nome.toLowerCase())) { alert('Questo valore esiste già.'); return; }
+      cp.opzioni.push({ id: 'o' + Math.random().toString(36).slice(2, 9), label: nome, colore: cp.opzioni.length % 8 }); await salvaDefs(); await disegna(); esito('✅ Aggiunto');
+    };
+    m.querySelector('#vl-nuovo').addEventListener('keydown', e => { if (e.key === 'Enter') m.querySelector('#vl-aggiungi').click(); });
+  };
+  await disegna();
 }

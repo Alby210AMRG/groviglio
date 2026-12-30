@@ -68,6 +68,10 @@ export async function renderDashboard() {
 
   const oggi = chiaveData(new Date());
   const elementiTutti = await getElementiTutti();
+  const { elementiGerarchia } = await import('./gerarchia.js');
+  const perId = new Map((await elementiGerarchia()).map(e => [e.id, e]));
+  // «Macroprogetto › Progetto» di un elemento (per i ticket anche quello ereditato dalla raccolta)
+  const percorso = el => { const out = []; let c = perId.get(el.id)?.parentId, n = 0; while (c && n++ < 6) { const p = perId.get(c); if (!p) break; out.unshift(p); c = p.parentId; } return out.filter(p => p.tipo === 'macroprogetto' || p.tipo === 'progetto'); };
   const tutti = elementiTutti.filter(el => !chiuso(el) && el.tipo !== 'evento');
 
   // Prima applico il filtro per tipo, così i contatori restano coerenti con la lista
@@ -128,6 +132,7 @@ export async function renderDashboard() {
         <span class="dash-riga-icona">${el.evento ? (el.k === 'compleanno' ? '🎂' : '📅') : getIcona(el)}</span>
         <span class="dash-riga-testo">
           <span class="dash-riga-titolo">${esc(el.titolo)}</span>
+          ${el.evento ? '' : (p => p.length ? `<span class="dash-riga-prog">${p.map(x => (x.tipo === 'macroprogetto' ? '🏛️ ' : '📁 ') + esc(x.titolo)).join(' › ')}</span>` : '')(percorso(el))}
           <span class="dash-riga-meta">${el.evento ? (el.k === 'compleanno' ? 'compleanno' : 'evento') : el.raccoltaId ? 'ticket' : esc(el.tipo)}${el.stato ? ' · ' + esc(String(el.stato).replace('_', ' ')) : ''}${dataTxt && mostraData ? ' · ' + dataTxt : ''}</span>
         </span>
         ${quando}
